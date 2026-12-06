@@ -80,8 +80,8 @@ def transpose_copy(src: torch.Tensor, dst: torch.Tensor):
 
 
 CE_KERNEL_BLOCK_SIZE = 256
-CE_KERNEL_VOCAB_SIZE = 128256  # nanotb port change (2): Marin vocab 128256 (was 50304)
-# nanotb port change (6): 128256 * 2 B = 250.5 KiB exceeds Hopper sm_90's 227 KiB dynamic shared
+CE_KERNEL_VOCAB_SIZE = 128256  # FlashSWE port change (2): Marin vocab 128256 (was 50304)
+# FlashSWE port change (6): 128256 * 2 B = 250.5 KiB exceeds Hopper sm_90's 227 KiB dynamic shared
 # memory limit; cache 98304 bf16 values (192 KiB, 48 * BLOCK_SIZE * 8) in smem and recompute the tail.
 CE_KERNEL_SMEM_ELEMS = 98304
 
@@ -381,7 +381,7 @@ def ce_fwd_bwd(
 class FusedSoftcappedCrossEntropy(torch.autograd.Function):
     @staticmethod
     def forward(ctx, x, targets, mtp_weights, lm_head_weight, x_s, w_s, grad_s, grad_scale, cap=15.0):
-        # nanotb port change (6): saturating clamp to [-448, 448] before .to(float8_e4m3fn) so values
+        # FlashSWE port change (6): saturating clamp to [-448, 448] before .to(float8_e4m3fn) so values
         # past static scale (e.g. |lm_head_weight| > 1.6 on skewed Marin tokens) saturate instead of NaN.
         x_f8 = x.div(x_s).clamp(-448.0, 448.0).to(torch.float8_e4m3fn)
         w_f8 = lm_head_weight.div(w_s).clamp(-448.0, 448.0).to(torch.float8_e4m3fn)

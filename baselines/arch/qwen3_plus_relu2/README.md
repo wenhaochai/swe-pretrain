@@ -2,13 +2,13 @@
 
 Single-component ablation replacing the 3-matrix SwiGLU FFN (`inter = 1,792`) in `baselines/qwen3_130m` with the 2-matrix `ReLU^2` FFN (`c_proj(relu(c_fc(h))^2)`) from `modded-nanogpt` at `inter = 2,688` (`= 3 * 1,792 / 2`), matching the Qwen3 baseline to the exact single parameter (`22,820,096` non-embedding) and single FLOP (`1.135` GFLOPs/token).
 
-## Run with the Public `nanotb` Harness
+## Run with the Public FlashSWE Harness
 
 ```bash
-NANOTB_TRAIN_SECONDS=36000 NANOTB_WALL_SECONDS=38000 \
-    python -m nanotb.judge --mode train \
+FLASHSWE_TRAIN_SECONDS=36000 FLASHSWE_WALL_SECONDS=38000 \
+    python -m flashswe.judge --mode train \
     --submission baselines/arch/qwen3_plus_relu2 \
-    --data ./nanotb_data --out ./runs/qwen3_plus_relu2
+    --data ./flashswe_data --out ./runs/qwen3_plus_relu2
 ```
 
 ## Architecture Ablation Summary (`4,959` Steps, `16 x 32,768` Tokens/Step, `lr_mult = 1.0`)
@@ -26,4 +26,4 @@ See [`PORT.md`](PORT.md) for upstream sources, authorship, scaling choices, and 
 
 ## License
 
-MIT License, Copyright (c) 2026 nanotb authors; speedrun component adapted from `modded-nanogpt`, MIT License, Copyright (c) 2024 Keller Jordan (record contributors `@Grad62304977`, `@kellerjordan0`, `@andrewbriand8`, `@Joshrav21`, `@DevenPzak`).
+MIT License, Copyright (c) 2026 FlashSWE authors; speedrun component adapted from `modded-nanogpt`, MIT License, Copyright (c) 2024 Keller Jordan (record contributors `@Grad62304977`, `@kellerjordan0`, `@andrewbriand8`, `@Joshrav21`, `@DevenPzak`).

@@ -1,4 +1,4 @@
-# Speedrun #83: 2026-05-20_BigramsSignTrick, nanotb 32K port
+# Speedrun #83: 2026-05-20_BigramsSignTrick, FlashSWE 32K port
 
 - Record: Sign Trick on Bigram Embed (`2026-05-20_BigramsSignTrick`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #83 (1.328 minutes)
@@ -27,10 +27,10 @@
    - `Hyperparameters.bigram_vocab_size` resized from `50304 * 15` (`754,560`) to `128256 * 15` (`1,923,840`), preserving the recipe's `15 * vocab_size` ratio and 8-GPU sharding divisibility (`240,480` rows/rank).
    - `bigram_dim = 192` and `bigram_sign_table` `(8192, 192)` are vocab-independent and kept unchanged; `bigram_sign_table` is a registered buffer on `GPT` so it is broadcast at init and saved in `model.pt`.
    - `triton_kernels.py`: `CE_KERNEL_VOCAB_SIZE` resized from `50304` to `128256`.
-3. nanotb clock (`train.py`).
+3. FlashSWE clock (`train.py`).
    - `clock.init(--out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step in the training section. Compile/kernel warmup (whose weight and optimizer updates are reset to `initial_state`) and validation stay outside the clock.
-4. Saving (`train.py`, `_nanotb_save`).
-   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `nanotb_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt`, `config.json` (architecture, YaRN state, dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
+4. Saving (`train.py`, `_flashswe_save`).
+   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `flashswe_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt`, `config.json` (architecture, YaRN state, dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
 5. `model.py` (scoring interface).
    - Plain-PyTorch transcription of `GPT.forward` in eval mode (`self.training == False`), including per-head-pair `qk_bank` / `vo_bank`, the `15 * vocab_size x 192` sign-modulated bigram embedding (`bigram_sign_table` restored from `model.pt`) with in-place pre-layer-0 `x / x0` bigram injection matching `train.py`, single saved-activation backout at layer 7 (`attn_in = x_backout` for layers 8..10), right-padded per-segment causal SDPA (`NC.doc_causal_sdpa` over `NC.pack_chunk_doc_splits`, isolating `BOS` and post-`EOS` document boundaries while keeping SDPA shape/strides/backend invariant on `causal_check`), plain bf16 `relu(x @ W1^T)^2 @ W2`, `NC.chunked_logits` row-chunked head + softcap, and `out[0][None]` view for batch 1. `context = 32768`, `bos_id = 128000`.
 6. Compatibility (`train.py`, `triton_kernels.py`).

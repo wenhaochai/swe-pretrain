@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #41 port (2025-10-24_NorMuon) under the 32K lock.
+"""FlashSWE scoring interface for the speedrun #41 port (2025-10-24_NorMuon) under the 32K lock.
 
 The model classes are copied from orig_train.py (logged in records/track_1_short/2025-10-24_NorMuon/
 088a77ee-9b67-475a-bbb9-3e92e4698799.txt). Scoring uses per-document causal F.scaled_dot_product_attention
@@ -12,7 +12,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 CONTEXT = 32768
 BLOCK_SIZE = 128
@@ -109,7 +109,7 @@ class CausalSelfAttention(nn.Module):
         else:
             v = sa_lambdas[0] * v
 
-        # nanotb: right-padded per-document causal SDPA matches cu_seqlens without token-dependent backend switching
+        # FlashSWE: right-padded per-document causal SDPA matches cu_seqlens without token-dependent backend switching
         y = NC.doc_causal_sdpa(q, k, v, attn_args.doc_splits, attn_args.window, attn_args.attn_scale)
         y = y * torch.sigmoid(self.attn_gate(x[..., : self.attn_gate.weight.size(-1)])).view(B, T, self.num_heads, 1)
         y = y.contiguous().view(B, T, self.num_heads * self.head_dim)

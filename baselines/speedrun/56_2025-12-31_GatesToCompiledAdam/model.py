@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #56 port (2025-12-31_GatesToCompiledAdam).
+"""FlashSWE scoring interface for the speedrun #56 port (2025-12-31_GatesToCompiledAdam).
 
 Plain-PyTorch transcription of the record's eval forward (GPT.forward with self.training == False):
 no FlashAttention-3, no Triton kernels, no FP8 custom ops, so it runs on CPU and on any GPU.
@@ -11,7 +11,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 CONTEXT = 32768
 LOGIT_SLAB = 2048
@@ -79,7 +79,7 @@ class Yarn(nn.Module):
 
 
 def _varlen_causal_sdpa(q: Tensor, k: Tensor, v: Tensor, doc_splits: list[int], window: int, scale: float) -> Tensor:
-    # nanotb: right-padded per-segment causal SDPA keeps shape/strides/backend invariant to future BOS/EOS tokens
+    # FlashSWE: right-padded per-segment causal SDPA keeps shape/strides/backend invariant to future BOS/EOS tokens
     return NC.doc_causal_sdpa(q, k, v, doc_splits, window, scale)
 
 
@@ -191,7 +191,7 @@ class GPT(nn.Module):
     def logits_1d(self, input_seq: Tensor, doc_splits: list[int] | None = None) -> Tensor:
         T = input_seq.numel()
         if doc_splits is None:
-            doc_splits = NC.pack_chunk_doc_splits(input_seq)  # nanotb: causal BOS / post-EOS document segmentation
+            doc_splits = NC.pack_chunk_doc_splits(input_seq)  # FlashSWE: causal BOS / post-EOS document segmentation
 
         skip_connections = []
         skip_in = [3]

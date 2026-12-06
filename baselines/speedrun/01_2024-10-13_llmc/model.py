@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #1 port (2024-10-13_llmc, llm.c GPT-2 124M baseline).
+"""FlashSWE scoring interface for the speedrun #1 port (2024-10-13_llmc, llm.c GPT-2 124M baseline).
 The model classes are copied from orig_train.py (karpathy/llm.c 7ecd890, train_gpt2.py) with FLASH=1
 (F.scaled_dot_product_attention(..., is_causal=True), omitting the unused [block_size, block_size] dense buffer);
 logits_full() runs the same forward on all positions (the original forward evaluates lm_head only at the last token
@@ -10,9 +10,9 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
-CONTEXT = 32768  # nanotb 32K lock
+CONTEXT = 32768  # FlashSWE 32K lock
 
 
 class NewGELU(nn.Module):

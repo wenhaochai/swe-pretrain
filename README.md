@@ -1,6 +1,6 @@
-# nanotb
+# FlashSWE
 
-`nanotb` is a pretraining benchmark on coding-agent trajectories. Given a fixed corpus of multi-turn software-engineering trajectories, and one **8xH100 80GB** node, training from scratch, the goal is to achieve the lowest **AgenticBPB** (`bpb_tool_args`): bits per UTF-8 byte on the JSON arguments of tool calls in held-out trajectories, predicted causally with everything earlier in the session as context.
+FlashSWE is a pretraining benchmark on coding-agent trajectories. Given a fixed corpus of multi-turn software-engineering trajectories, and one **8xH100 80GB** node, training from scratch, the goal is to achieve the lowest **AgenticBPB** (`bpb_tool_args`): bits per UTF-8 byte on the JSON arguments of tool calls in held-out trajectories, predicted causally with everything earlier in the session as context.
 
 System prompts, issue descriptions, `<think>` blocks, assistant prose, and `<tool_response>` outputs are part of the input context, so the model can read files and test logs from earlier turns, but they are not part of the ranked loss.
 
@@ -11,7 +11,7 @@ System prompts, issue descriptions, `<think>` blocks, assistant prose, and `<too
 ## Rules
 
 The competition rules (time budget, what counts toward it, and the target) are being finalized and will be published in `RULES.md`.
-Until then, the harness in `nanotb/` defines how a submission is trained and scored, and the metric below is fixed.
+Until then, the harness in `flashswe/` defines how a submission is trained and scored, and the metric below is fixed.
 
 - **Metric:** **AgenticBPB** (`bpb_tool_args`, lower is better) over sliding windows of `L = min(M.context, 65536) - (1 if M.bos_id is not None else 0)` tokens (stride `L // 2`, with `M.bos_id` prepended on windows `k >= 1`), verified for lossless tokenization roundtrip, aligned token offsets, and strict causality (`max_diff <= 1e-3`).
 - **Data isolation:** Offline execution; no external data or pretrained weights. Train only on `<data>/train/`.
@@ -44,17 +44,17 @@ We provide reproducible build scripts from the upstream Hugging Face dataset and
 pip install -e .
 
 # 1. Download raw Flash parquet files, tokenizer, and FlashAttention-3 kernel cache
-python data/download_dev.py --raw-dir ./raw_data --tokenizer-dir ./nanotb_data/tokenizer
+python data/download_dev.py --raw-dir ./raw_data --tokenizer-dir ./flashswe_data/tokenizer
 
 # 2. Normalize raw OpenHands parquet trajectories
 python data/convert.py --source flash --raw-dir ./raw_data --out-dir ./work
 
 # 3. Build repo-disjoint splits, rendered text, and token buffers
-python data/build_splits_fast.py --work-dir ./work --tokenizer ./nanotb_data/tokenizer/tokenizer.json \
-    --out ./nanotb_data --workers 16
+python data/build_splits_fast.py --work-dir ./work --tokenizer ./flashswe_data/tokenizer/tokenizer.json \
+    --out ./flashswe_data --workers 16
 ```
 
-`nanotb.judge` runs training and scoring offline (`HF_HUB_OFFLINE=1`). Step 1 prefetches `kernels-community/flash-attn3` (`version=1`) into the local Hugging Face cache (`HF_HOME`) and exits non-zero if CUDA-enabled PyTorch or `kernels` cannot prefetch it. If you download dataset files on a separate non-CUDA transfer host (`--no-prefetch-kernels`), populate the kernel cache in your GPU Python environment before running `nanotb.judge`:
+`flashswe.judge` runs training and scoring offline (`HF_HUB_OFFLINE=1`). Step 1 prefetches `kernels-community/flash-attn3` (`version=1`) into the local Hugging Face cache (`HF_HOME`) and exits non-zero if CUDA-enabled PyTorch or `kernels` cannot prefetch it. If you download dataset files on a separate non-CUDA transfer host (`--no-prefetch-kernels`), populate the kernel cache in your GPU Python environment before running `flashswe.judge`:
 
 ```bash
 python data/download_dev.py --kernels-only
@@ -75,10 +75,10 @@ python -m unittest discover -s tests
 Run a training and `dev` evaluation on an 8xH100 node:
 
 ```bash
-python -m nanotb.judge \
+python -m flashswe.judge \
     --mode train \
     --submission baselines/qwen3_130m \
-    --data ./nanotb_data \
+    --data ./flashswe_data \
     --out ./runs/qwen3_130m
 ```
 
@@ -87,10 +87,10 @@ python -m nanotb.judge \
 To score an already-trained checkpoint directory directly (`baselines/qwen3_130m` uses FlashAttention-3 varlen and requires Hopper CUDA GPUs, `--gpus >= 1`; historical ports include a CPU/GPU SDPA fallback):
 
 ```bash
-python -m nanotb.score \
+python -m flashswe.score \
     --submission baselines/qwen3_130m \
     --ckpt ./runs/qwen3_130m/seed0/run \
-    --sessions ./nanotb_data/dev/sessions.jsonl.gz \
+    --sessions ./flashswe_data/dev/sessions.jsonl.gz \
     --out ./runs/qwen3_130m/dev_score.json \
     --gpus 8
 ```
@@ -99,13 +99,13 @@ python -m nanotb.score \
 
 ## Submission Interface & How to Submit
 
-A submission is a self-contained directory containing `train.py` and `model.py` (without a `nanotb/` directory):
+A submission is a self-contained directory containing `train.py` and `model.py` (without a `flashswe/` directory):
 
 1. **Training entry point:**
    ```bash
    torchrun --standalone --nproc_per_node=8 train.py --data <dir> --out <dir> --seed <int>
    ```
-   `train.py` wraps each optimizer step with `nanotb.clock.start()` and `if not nanotb.clock.stop(): break`, respects `--seed`, and writes checkpoints to `--out`.
+   `train.py` wraps each optimizer step with `flashswe.clock.start()` and `if not flashswe.clock.stop(): break`, respects `--seed`, and writes checkpoints to `--out`.
 2. **Scoring entry point (`model.py`):**
    `load(out_dir, device) -> M` returning an object with `M.tokenize(text) -> list[int]`, `M.detokenize(ids) -> str`, `M.bos_id: int | None`, `M.context: int`, `M.logits(ids_bt) -> Tensor[1, T, V]`, and optionally `M.token_offsets(text) -> ndarray[N, 2]`.
 3. **Validate and pack (`<= 64 MiB`):**
@@ -129,7 +129,7 @@ Historical pretraining recipes from [`modded-nanogpt`](https://github.com/Keller
 | Slowrun limited ports (20 records) | 3,600 s clocked, 100M subset | `0.3086` (`#01`) -> `0.2649` (`#21`, best) | [`baselines/slowrun_limited/`](baselines/slowrun_limited/) |
 | Slowrun two-hour ports (4 records) | 7,200 s clocked, 100M subset | `0.2458` (`#01`) -> `0.2288` (`#02`, best) | [`baselines/slowrun_twohour/`](baselines/slowrun_twohour/) |
 
-Each staged port passed automated audit gates G1-G6 (matching audited SHA-256, causal scoring, and reproduced `dev` run). More records are added as they pass.
+Each staged port passed automated audit gates G1-G6 (matching audited SHA-256, causal scoring, and reproduced `dev` run). The gates ran before the 2026-12-05 rename from nanotb to FlashSWE, which changed only the benchmark's name in the files, so the current file hashes differ from the audited ones. More records are added as they pass.
 
 ---
 

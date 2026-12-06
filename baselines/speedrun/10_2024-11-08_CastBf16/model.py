@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #10 port (2024-11-08_CastBf16).
+"""FlashSWE scoring interface for the speedrun #10 port (2024-11-08_CastBf16).
 The model classes are copied unchanged from orig_train.py (logged in
 records/track_1_short/2024-11-08_CastBf16/a833bed8-2fa8-4cfe-af05-58c1cc48bc30.txt);
 logits_full() runs the same forward on every position (including tanh softcapping at 30).
@@ -9,9 +9,9 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
-CONTEXT = 32768  # nanotb 32K lock
+CONTEXT = 32768  # FlashSWE 32K lock
 
 
 class Rotary(torch.nn.Module):

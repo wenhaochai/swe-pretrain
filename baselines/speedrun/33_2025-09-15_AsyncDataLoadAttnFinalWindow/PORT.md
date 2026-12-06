@@ -1,4 +1,4 @@
-# Speedrun #33: 2025-09-15_AsyncDataLoadAttnFinalWindow (2.565 min), nanotb port (32K lock)
+# Speedrun #33: 2025-09-15_AsyncDataLoadAttnFinalWindow (2.565 min), FlashSWE port (32K lock)
 
 - Record: Asynchronously fetch and index data batches, extend final layer attention window for validation (`2025-09-15_AsyncDataLoadAttnFinalWindow`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #33 (2.565 minutes)
@@ -31,7 +31,7 @@
 - YaRN is fixed at 32K from step 0: `Yarn.reset()` keeps the recipe's RoPE base (`1024`) and half-truncated dims
   (`head_dim // 4`) and immediately applies `self.apply(3, 256)` once (from the recipe's initial window `3 * 128 = 384`
   to `256 * 128 = 32,768`, giving `attn_scale = 0.18898`). No window or YaRN transitions occur during training.
-- Data chunking and BOS-aligned packing: sessions longer than 32,768 tokens (via `offsets.npy`) are split into consecutive chunks of at most 32,768 tokens via `NC.load_chunk_offsets` (BOS 128000 only at session starts). When `align_to_bos=True`, `_nanotb_data_generator` follows the recipe's `BOSFinder.next_batch` logic verbatim over those chunks: every sequence starts at a chunk start, `cu_seqlens` marks every chunk boundary (`<= 32,768`), and `idx` advances unconditionally on every loop iteration (matching `BOSFinder`'s exact `(start, end)` token ranges on the chunk stream, including `+1` target lookahead and rank-tail truncation).
+- Data chunking and BOS-aligned packing: sessions longer than 32,768 tokens (via `offsets.npy`) are split into consecutive chunks of at most 32,768 tokens via `NC.load_chunk_offsets` (BOS 128000 only at session starts). When `align_to_bos=True`, `_flashswe_data_generator` follows the recipe's `BOSFinder.next_batch` logic verbatim over those chunks: every sequence starts at a chunk start, `cu_seqlens` marks every chunk boundary (`<= 32,768`), and `idx` advances unconditionally on every loop iteration (matching `BOSFinder`'s exact `(start, end)` token ranges on the chunk stream, including `+1` target lookahead and rank-tail truncation).
 - Tokens per optimizer step: the original recipe uses `2048 * 24 * 8 = 393,216` tokens/step (`49,152` tokens/GPU =
   `1.5 x 32,768`). Rounded to whole 32,768-token sequences per GPU (`2 x 32,768 = 65,536`/GPU), `train_batch_size` is
   `524,288` tokens/step (+33.3%, +131,072 tokens/step; 870.3M total tokens over 1,660 steps vs 652.7M). `val_batch_size`
@@ -41,8 +41,8 @@
 
 ## Other port changes (full diff in `PORT.diff`)
 
-1. Data loader (`_nanotb_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
-   via `nanotb_common` (`uint32` memmap, `BOS_ID = 128000`, BOS-aligned `<= 32,768` chunk batching via `NC.load_chunk_offsets` when `align_to_bos=True`, contiguous slicing when `align_to_bos=False`). Adds `--data`, `--out`, `--seed` CLI arguments (`--seed 0`
+1. Data loader (`_flashswe_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
+   via `flashswe_common` (`uint32` memmap, `BOS_ID = 128000`, BOS-aligned `<= 32,768` chunk batching via `NC.load_chunk_offsets` when `align_to_bos=True`, contiguous slicing when `align_to_bos=False`). Adds `--data`, `--out`, `--seed` CLI arguments (`--seed 0`
    keeps the record's unseeded run; non-zero seeds `torch.manual_seed`). Validation stays (every 125 steps and final step
    on `dev/tokens.bin`, outside the clock).
 2. Vocab size: `vocab_size = 128256` (`NC.VOCAB`, already a multiple of 128) in place of `50257` (padded to `50304`).
@@ -63,7 +63,7 @@
      offline compute nodes).
    - Binds the startup dummy `.backward()` tensor to `LOCAL_RANK` instead of rank 0, and creates parent dirs for
      `logs/data_threading_1660/<uuid>.txt` (`os.makedirs(os.path.dirname(logfile), exist_ok=True)`).
-7. Wrap-around: `_nanotb_data_generator` wraps chunk index `idx` (train) / token offset `pos` (eval) to 0 at epoch end (not reached in 1,660 steps: 870.3M < 2.07B
+7. Wrap-around: `_flashswe_data_generator` wraps chunk index `idx` (train) / token offset `pos` (eval) to 0 at epoch end (not reached in 1,660 steps: 870.3M < 2.07B
    train tokens).
 8. 32K lock: `train_max_seq_len = 32768`, all attention windows and YaRN fixed at 32,768 from step 0,
    BOS-aligned <=32,768 session chunk batching, `train_batch_size = 524288` (+33.3% vs 393,216), and `model.py`

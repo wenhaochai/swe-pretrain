@@ -1,4 +1,4 @@
-# Speedrun #46: 2025-11-29_BatchSizeSchedule (2.203 min), nanotb port (32K lock)
+# Speedrun #46: 2025-11-29_BatchSizeSchedule (2.203 min), FlashSWE port (32K lock)
 
 - Record: Batch size schedule (`2025-11-29_BatchSizeSchedule`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #46 (2.203 minutes)
@@ -35,7 +35,7 @@
   (`head_dim // 4`) and immediately applies `self.apply(3, 256)` once (from `3 * 128 = 384` to `256 * 128 = 32,768`,
   giving `attn_scale = 0.18898`). `GPT.max_seq_len` is `65,536` (`max(train_bs, val_bs) // 8`) so the RoPE buffer covers
   2-sequence per-GPU batches in stage 2 and extension steps.
-- Data chunking and BOS-aligned packing: sessions longer than 32,768 tokens (via `offsets.npy`) are split into consecutive chunks of at most 32,768 tokens via `NC.load_chunk_offsets` (BOS 128000 only at session starts). When `align_to_bos=True`, `_nanotb_data_generator` follows the recipe's `BOSFinder.next_batch` logic verbatim over those chunks: every sequence starts at a chunk start, `cu_seqlens` marks every chunk boundary (`<= 32,768`), and `idx` advances unconditionally on every loop iteration (matching `BOSFinder`'s exact `(start, end)` token ranges on the chunk stream, including `+1` target lookahead and rank-tail truncation).
+- Data chunking and BOS-aligned packing: sessions longer than 32,768 tokens (via `offsets.npy`) are split into consecutive chunks of at most 32,768 tokens via `NC.load_chunk_offsets` (BOS 128000 only at session starts). When `align_to_bos=True`, `_flashswe_data_generator` follows the recipe's `BOSFinder.next_batch` logic verbatim over those chunks: every sequence starts at a chunk start, `cu_seqlens` marks every chunk boundary (`<= 32,768`), and `idx` advances unconditionally on every loop iteration (matching `BOSFinder`'s exact `(start, end)` token ranges on the chunk stream, including `+1` target lookahead and rank-tail truncation).
 - Tokens per optimizer step: the original `train_bs_schedule` is `(8*2048*8, 16*2048*8, 24*2048*8) = (131,072, 262,144,
   393,216)` (`0.5, 1.0, 1.5 x 32,768` per GPU) with extension `393,216` (`1.5 x 32,768` per GPU). Rounded to whole
   32,768-token sequences per GPU, at least 1 per GPU (`(1, 1, 2)` sequences/GPU), `train_bs_schedule` becomes
@@ -46,8 +46,8 @@
 
 ## Other port changes (full diff in `PORT.diff`)
 
-1. Data loader (`_nanotb_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
-   via `nanotb_common` (`uint32` memmap, `BOS_ID = 128000`, BOS-aligned `<= 32,768` chunk batching via `NC.load_chunk_offsets` when `align_to_bos=True`, contiguous slicing when `align_to_bos=False`) and supports dynamic `(num_tokens, max_seq_len, grad_accum_steps)`
+1. Data loader (`_flashswe_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
+   via `flashswe_common` (`uint32` memmap, `BOS_ID = 128000`, BOS-aligned `<= 32,768` chunk batching via `NC.load_chunk_offsets` when `align_to_bos=True`, contiguous slicing when `align_to_bos=False`) and supports dynamic `(num_tokens, max_seq_len, grad_accum_steps)`
    updates via `.send(...)` for the batch size schedule. Adds `--data`, `--out`, `--seed` CLI arguments (`--seed 0` keeps
    the record's unseeded run; non-zero seeds `torch.manual_seed`). Validation stays (every 250 steps and final step on
    `dev/tokens.bin`, outside the clock).
@@ -66,7 +66,7 @@
    - Replaces unversioned `get_kernel('varunneal/flash-attention-3')` with
      `get_kernel("kernels-community/flash-attn3", version=1)` because `kernels 0.19.1` requires an explicit version or
      revision and `kernels-community/flash-attn3` v1 is cached offline for `torch 2.10.0+cu128`.
-7. Wrap-around: `_nanotb_data_generator` wraps chunk index `idx` (train) / token offset `pos` (eval) to 0 at epoch end (not reached in 2,160 steps: 761.8M < 2.07B
+7. Wrap-around: `_flashswe_data_generator` wraps chunk index `idx` (train) / token offset `pos` (eval) to 0 at epoch end (not reached in 2,160 steps: 761.8M < 2.07B
    train tokens).
 8. Training-loss log: records each step's detached GPU training loss in nats/token (`loss / targets.numel()`) and post-step
    `clock.total()` during the clocked loop without host syncs, all-reduces the 2,160-step loss vector across ranks after

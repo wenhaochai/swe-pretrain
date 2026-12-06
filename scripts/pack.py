@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate a nanotb submission directory and pack it into a deterministic <= 64 MiB `.tar.gz` archive.
+"""Validate a FlashSWE submission directory and pack it into a deterministic <= 64 MiB `.tar.gz` archive.
 
 Usage:
     python scripts/pack.py <submission_dir> <out.tar.gz>
@@ -37,9 +37,9 @@ def pack(sub_dir, out_path, check_syntax=True):
     for req in ("train.py", "model.py"):
         if not os.path.isfile(os.path.join(sub_dir, req)):
             die(f"{sub_dir} is missing required file {req}")
-    for forbidden in ("nanotb", "nanotb.py"):
+    for forbidden in ("flashswe", "flashswe.py"):
         if os.path.exists(os.path.join(sub_dir, forbidden)):
-            die(f"{sub_dir} must not contain {forbidden} (the judge provides nanotb)")
+            die(f"{sub_dir} must not contain {forbidden} (the judge provides flashswe)")
 
     files = []
     for root, dirs, fns in os.walk(sub_dir):

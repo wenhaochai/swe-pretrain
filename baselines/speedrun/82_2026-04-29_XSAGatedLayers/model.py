@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #82 port (2026-04-29_XSAGatedLayers).
+"""FlashSWE scoring interface for the speedrun #82 port (2026-04-29_XSAGatedLayers).
 
 Plain-PyTorch transcription of the record's eval forward (GPT.forward with self.training == False):
 per-head-pair QK / per-layer VO parameter banks, learnable XSA gates on non-paired layers {1, 3, 4, 7, 8, 10}, single saved-activation backout at layer 7, no FlashAttention-3, no Triton kernels,
@@ -11,7 +11,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 CONTEXT = 32768
 
@@ -231,7 +231,7 @@ class GPT(nn.Module):
     @torch.no_grad()
     def logits_1d(self, input_seq: Tensor, doc: Tensor | None = None) -> Tensor:
         T = input_seq.numel()
-        doc_splits = NC.pack_chunk_doc_splits(input_seq) if doc is None else NC.doc_ids_to_splits(doc)  # nanotb: causal BOS / post-EOS document segmentation
+        doc_splits = NC.pack_chunk_doc_splits(input_seq) if doc is None else NC.doc_ids_to_splits(doc)  # FlashSWE: causal BOS / post-EOS document segmentation
 
         ws_short, ws_long = self.ws_short, self.ws_long
         bm_sizes = [ws_short, ws_short, ws_short, ws_long, ws_short, ws_short, None, ws_short, ws_short, ws_short, ws_long]

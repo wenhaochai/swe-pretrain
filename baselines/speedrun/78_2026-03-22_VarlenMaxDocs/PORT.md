@@ -1,4 +1,4 @@
-# Speedrun #78: 2026-03-22_VarlenMaxDocs, nanotb 32K port
+# Speedrun #78: 2026-03-22_VarlenMaxDocs, FlashSWE 32K port
 
 - Record: Tighten bounds on fa3 max_num_docs to match fineweb distribution (`2026-03-22_VarlenMaxDocs`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #78 (1.426 minutes)
@@ -26,10 +26,10 @@
    - `GPT(vocab_size=128256)` sizes `lm_head`, `embed`, and `value_embeds` (`5 * 128256 * 768`).
    - `Hyperparameters.bigram_vocab_size` resized from `50304 * 5` (`251,520`) to `128256 * 5` (`641,280`), preserving the recipe's `5 * vocab_size` ratio and 8-GPU sharding divisibility (`80,160` rows/rank).
    - `triton_kernels.py` is unchanged (its Triton CE and 64x128 `_transpose_copy_kernel` already use `int64` offsets).
-3. nanotb clock (`train.py`).
+3. FlashSWE clock (`train.py`).
    - `clock.init(--out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step in the training section. Compile/kernel warmup (whose weight and optimizer updates are reset to `initial_state`) and validation stay outside the clock.
-4. Saving (`train.py`, `_nanotb_save`).
-   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `nanotb_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt`, `config.json` (architecture, YaRN state, dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
+4. Saving (`train.py`, `_flashswe_save`).
+   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `flashswe_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt`, `config.json` (architecture, YaRN state, dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
 5. `model.py` (scoring interface).
    - Plain-PyTorch transcription of `GPT.forward` in eval mode (`self.training == False`), including single-stream simplified hyperconnections (`attn_in = x_backout` on layers 8..10, `post_lambdas` `[11, 2]`), shifted value embeddings on layers `[1, 2, 8, 9, 10]`, right-padded per-segment causal SDPA (`NC.doc_causal_sdpa` over `NC.pack_chunk_doc_splits`, isolating `BOS` and post-`EOS` document boundaries while keeping SDPA shape/strides/backend invariant on `causal_check`), plain bf16 `relu(x @ W1^T)^2 @ W2`, and `NC.chunked_logits` + `ids[0][None]` batch-1 return to avoid duplicating 16.8 GB fp32 logits. `context = 32768`, `bos_id = 128000`.
 6. Compatibility (`train.py`).
@@ -39,7 +39,7 @@
    - `distributed_data_generator` cycles over the split (`itertools.cycle`), though 1490 steps consume 527.70M of 2.07B train tokens (~0.26 epoch).
 8. 32K context lock (`docs/PORTING_32K.md`).
    - `train_max_seq_len = 32768` across all training stages (was `896 -> 2048 -> 2048 -> 2048`).
-   - Sessions longer than 32,768 tokens are split via `offsets.npy` into consecutive chunks of at most 32,768 tokens (BOS only at actual session starts); `Shard.next_batch` follows the recipe's `Shard.next_batch` logic verbatim over those chunks (every sequence starts at a chunk start, `cu_seqlens` marks every chunk boundary, and `idx` advances unconditionally on each loop iteration). `TRAIN_MAX_NUM_DOCS` adds `65536: 128` alongside `32768: 96` for the 2-sequence/GPU stage (at most 7 chunks ever appear in 65,536 nanotb train tokens).
+   - Sessions longer than 32,768 tokens are split via `offsets.npy` into consecutive chunks of at most 32,768 tokens (BOS only at actual session starts); `Shard.next_batch` follows the recipe's `Shard.next_batch` logic verbatim over those chunks (every sequence starts at a chunk start, `cu_seqlens` marks every chunk boundary, and `idx` advances unconditionally on each loop iteration). `TRAIN_MAX_NUM_DOCS` adds `65536: 128` alongside `32768: 96` for the 2-sequence/GPU stage (at most 7 chunks ever appear in 65,536 FlashSWE train tokens).
    - All attention windows (`ws_short`, `ws_long`, `ws_post_yarn_ext`) are fixed at `256 * 128 = 32768` tokens from step 0 (doubled to `65536` interleaved positions on paired-head layers `[0, 2, 5, 9]`). Partial key offset is kept on layers 3 and 10 (`key_offset = [i in (3, 10) ...]`), matching the original long-window layers.
    - `Yarn.reset()` keeps the recipe's RoPE base (`1024`) and half-truncated dims and applies `self.apply(384, 32768)` at initialization so YaRN is fixed at 32K from step 0 with no window warmup transitions.
    - Batch size per step (`sequences_per_gpu * 32768 * 8`, rounded to whole 32K sequences per GPU, `>= 1` per GPU):
@@ -49,7 +49,7 @@
      - Total tokens over 1490 steps: `395,837,440 -> 527,695,872` (+33.31%).
    - Scoring `model.py` sets `CONTEXT = 32768`.
 9. Training-loss log (`train.py`, `docs/PORTING_32K.md`).
-   - Each step keeps the detached training loss (normalized by total MTP target weight to nats/token) on GPU with `(clock.steps(), clock.total())` recorded right after `clock.stop()`. After the clocked loop ends, losses are averaged across all 8 ranks (`dist.all_reduce(..., AVG)`) and rank 0 writes `<out>/train_curve.jsonl` via `nanotb_common.log_train_point`.
+   - Each step keeps the detached training loss (normalized by total MTP target weight to nats/token) on GPU with `(clock.steps(), clock.total())` recorded right after `clock.stop()`. After the clocked loop ends, losses are averaged across all 8 ranks (`dist.all_reduce(..., AVG)`) and rank 0 writes `<out>/train_curve.jsonl` via `flashswe_common.log_train_point`.
 
 Optional upstream `--run_evals` (`evals.hellaswag`) remains `False` by default and is not bundled in this port.
 

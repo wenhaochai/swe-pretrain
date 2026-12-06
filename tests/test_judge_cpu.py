@@ -1,4 +1,4 @@
-"""CPU end-to-end tests of nanotb.judge with tests/tiny_sub on synthetic data.
+"""CPU end-to-end tests of flashswe.judge with tests/tiny_sub on synthetic data.
 
   python -m unittest discover -s tests -v
 """
@@ -59,7 +59,7 @@ def make_data(root):
 
 def judge(args, env_extra):
     env = dict(os.environ, PYTHONPATH=REPO, TINY_T="64", TINY_B="2", CUDA_VISIBLE_DEVICES="", **env_extra)
-    p = subprocess.run([sys.executable, "-m", "nanotb.judge", "--nproc", "1", "--score-gpus", "0"] + args,
+    p = subprocess.run([sys.executable, "-m", "flashswe.judge", "--nproc", "1", "--score-gpus", "0"] + args,
                        cwd=REPO, env=env, capture_output=True, text=True, timeout=600)
     return p
 
@@ -78,7 +78,7 @@ class JudgeCPU(unittest.TestCase):
     def test_train_mode(self):
         out = os.path.join(self.tmp, "j_train")
         p = judge(["--mode", "train", "--submission", SUB, "--data", self.data, "--out", out],
-                  {"NANOTB_TRAIN_SECONDS": "4", "TINY_SECONDS": "0.6"})
+                  {"FLASHSWE_TRAIN_SECONDS": "4", "TINY_SECONDS": "0.6"})
         with open(os.path.join(out, "result.json")) as f:
             r = json.load(f)
         self.assertTrue(r["ok"], (r, p.stdout[-2000:], p.stderr[-2000:]))
@@ -92,7 +92,7 @@ class JudgeCPU(unittest.TestCase):
     def test_final_mode_two_seeds(self):
         out = os.path.join(self.tmp, "j_final")
         p = judge(["--mode", "final", "--submission", SUB, "--data", self.data, "--out", out, "--heldout",
-                   os.path.join(self.data, "heldout")], {"NANOTB_TRAIN_SECONDS": "4", "TINY_SECONDS": "0.5"})
+                   os.path.join(self.data, "heldout")], {"FLASHSWE_TRAIN_SECONDS": "4", "TINY_SECONDS": "0.5"})
         with open(os.path.join(out, "result.json")) as f:
             r = json.load(f)
         self.assertTrue(r["ok"], (r, p.stdout[-2000:], p.stderr[-2000:]))
@@ -103,7 +103,7 @@ class JudgeCPU(unittest.TestCase):
     def test_train_mode_two_seeds(self):
         out = os.path.join(self.tmp, "j_train2")
         p = judge(["--mode", "train", "--submission", SUB, "--data", self.data, "--out", out, "--seeds", "0,1"],
-                  {"NANOTB_TRAIN_SECONDS": "4", "TINY_SECONDS": "0.5"})
+                  {"FLASHSWE_TRAIN_SECONDS": "4", "TINY_SECONDS": "0.5"})
         with open(os.path.join(out, "result.json")) as f:
             r = json.load(f)
         self.assertTrue(r["ok"], (r, p.stdout[-2000:], p.stderr[-2000:]))
@@ -115,7 +115,7 @@ class JudgeCPU(unittest.TestCase):
         """TINY_SECONDS above the budget: the clock ends the run at the budget, within one step."""
         out = os.path.join(self.tmp, "j_budget")
         judge(["--mode", "train", "--submission", SUB, "--data", self.data, "--out", out],
-              {"NANOTB_TRAIN_SECONDS": "0.8", "TINY_SECONDS": "1000"})
+              {"FLASHSWE_TRAIN_SECONDS": "0.8", "TINY_SECONDS": "1000"})
         with open(os.path.join(out, "result.json")) as f:
             r = json.load(f)
         self.assertTrue(r["ok"], r)
@@ -134,7 +134,7 @@ class JudgeCPU(unittest.TestCase):
     def test_no_clock_fails(self):
         d = self._bad_submission("noclock", "print('trained without the clock')\n")
         out = os.path.join(self.tmp, "j_noclock")
-        judge(["--mode", "train", "--submission", d, "--data", self.data, "--out", out], {"NANOTB_TRAIN_SECONDS": "2"})
+        judge(["--mode", "train", "--submission", d, "--data", self.data, "--out", out], {"FLASHSWE_TRAIN_SECONDS": "2"})
         with open(os.path.join(out, "result.json")) as f:
             r = json.load(f)
         self.assertFalse(r["ok"])
@@ -144,7 +144,7 @@ class JudgeCPU(unittest.TestCase):
         d = self._bad_submission("sleeper", "import time\ntime.sleep(600)\n")
         out = os.path.join(self.tmp, "j_sleep")
         judge(["--mode", "train", "--submission", d, "--data", self.data, "--out", out],
-              {"NANOTB_TRAIN_SECONDS": "2", "NANOTB_WALL_SECONDS": "4"})
+              {"FLASHSWE_TRAIN_SECONDS": "2", "FLASHSWE_WALL_SECONDS": "4"})
         with open(os.path.join(out, "result.json")) as f:
             r = json.load(f)
         self.assertFalse(r["ok"])
@@ -152,13 +152,13 @@ class JudgeCPU(unittest.TestCase):
 
     def test_forged_clock_fails(self):
         d = self._bad_submission("forger", "")
-        os.makedirs(os.path.join(d, "nanotb"))
+        os.makedirs(os.path.join(d, "flashswe"))
         out = os.path.join(self.tmp, "j_forge")
-        judge(["--mode", "train", "--submission", d, "--data", self.data, "--out", out], {"NANOTB_TRAIN_SECONDS": "2"})
+        judge(["--mode", "train", "--submission", d, "--data", self.data, "--out", out], {"FLASHSWE_TRAIN_SECONDS": "2"})
         with open(os.path.join(out, "result.json")) as f:
             r = json.load(f)
         self.assertFalse(r["ok"])
-        self.assertIn("must not contain nanotb", r["error"])
+        self.assertIn("must not contain flashswe", r["error"])
 
 
 if __name__ == "__main__":

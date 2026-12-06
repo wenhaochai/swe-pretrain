@@ -4,8 +4,8 @@
  
  with open(sys.argv[0]) as f:
      code = f.read()
-+from nanotb import clock  # nanotb port change (3): the judge's training clock
-+import nanotb_common as NC  # nanotb port changes (1), (4), (9): nanotb data files, checkpoint saving, train_curve log
++from flashswe import clock  # FlashSWE port change (3): the judge's training clock
++import flashswe_common as NC  # FlashSWE port changes (1), (4), (9): FlashSWE data files, checkpoint saving, train_curve log
  
  # -----------------------------------------------------------------------------
  # PyTorch nn.Module definitions for the GPT-2 model
@@ -13,7 +13,7 @@
  # Our own simple Distributed Data Loader
  
  def _peek_data_shard(filename):
-+    # nanotb port change (1): a nanotb split dir (tokens.bin, uint32 Marin ids, no header) is one shard
++    # FlashSWE port change (1): a FlashSWE split dir (tokens.bin, uint32 Marin ids, no header) is one shard
 +    if os.path.isdir(filename):
 +        return len(NC.load_tokens(os.path.dirname(filename), os.path.basename(filename)))
      # only reads the header, returns header data
@@ -23,7 +23,7 @@
      return ntok # for now just return the number of tokens
  
  def _load_data_shard(filename):
-+    if os.path.isdir(filename):  # nanotb port change (1): memory-mapped tokens.bin of the split
++    if os.path.isdir(filename):  # FlashSWE port change (1): memory-mapped tokens.bin of the split
 +        return NC.load_tokens(os.path.dirname(filename), os.path.basename(filename))
      with open(filename, "rb") as f:
          # first read the header, which is 256 int32 integers (4 bytes each)
@@ -45,9 +45,9 @@
 -    parser.add_argument("--input_val_bin", type=str, default="", help="input .bin to eval validation loss on")
 -    parser.add_argument("--output_dir", type=str, default="", help="output directory to which to write logs and checkpoints")
 -    parser.add_argument("--model", type=str, default="gpt2", help="gpt2|gpt2-medium|gpt2-large|gpt2-xl|d12|d24|d36|d48")
-+    # nanotb port change (1): the judge passes --data/--out/--seed; every other default below is the record's run.sh
-+    parser.add_argument("--data", type=str, required=True, help="nanotb data dir with train/ dev/ tokenizer/")
-+    parser.add_argument("--out", type=str, required=True, help="nanotb run dir: the final weights go here")
++    # FlashSWE port change (1): the judge passes --data/--out/--seed; every other default below is the record's run.sh
++    parser.add_argument("--data", type=str, required=True, help="FlashSWE data dir with train/ dev/ tokenizer/")
++    parser.add_argument("--out", type=str, required=True, help="FlashSWE run dir: the final weights go here")
 +    parser.add_argument("--seed", type=int, default=0, help="accepted for the judge; unused (the record is unseeded)")
 +    parser.add_argument("--input_bin", type=str, default=None, help="input .bin to train on")
 +    parser.add_argument("--input_val_bin", type=str, default=None, help="input .bin to eval validation loss on")
@@ -57,9 +57,9 @@
 -    parser.add_argument("--batch_size", type=int, default=4, help="batch size, in units of #batch dimensions")
 -    parser.add_argument("--sequence_length", type=int, default=64, help="sequence length")
 -    parser.add_argument("--total_batch_size", type=int, default=256, help="total desired batch size, in units of #tokens")
-+    parser.add_argument("--batch_size", type=int, default=2,  # nanotb 32K lock: 2 x 32768 per GPU = the recipe's 64 x 1024 (was 64)
++    parser.add_argument("--batch_size", type=int, default=2,  # FlashSWE 32K lock: 2 x 32768 per GPU = the recipe's 64 x 1024 (was 64)
 +                         help="batch size, in units of #batch dimensions")
-+    parser.add_argument("--sequence_length", type=int, default=32768,  # nanotb 32K lock (was 1024)
++    parser.add_argument("--sequence_length", type=int, default=32768,  # FlashSWE 32K lock (was 1024)
 +                         help="sequence length")
 +    parser.add_argument("--total_batch_size", type=int, default=524288, help="total desired batch size, in units of #tokens")
      # workload (number of steps)
@@ -76,7 +76,7 @@
 +    parser.add_argument("--weight_decay", type=float, default=0.1, help="weight decay")
      # evaluation
 -    parser.add_argument("--val_loss_every", type=int, default=0, help="every how mant steps to evaluate val loss?")
-+    parser.add_argument("--val_loss_every", type=int, default=0,  # nanotb 32K lock: fp32 32K val x 76 costs ~45 min unclocked wall time
++    parser.add_argument("--val_loss_every", type=int, default=0,  # FlashSWE 32K lock: fp32 32K val x 76 costs ~45 min unclocked wall time
 +                        help="every how mant steps to evaluate val loss?")
      parser.add_argument("--val_max_steps", type=int, default=20, help="how many batches of val to average?")
      parser.add_argument("--save_every", type=int, default=5000, help="every how many steps to save the checkpoint")
@@ -89,7 +89,7 @@
      # args error checking and convenience variables
      B, T = args.batch_size, args.sequence_length
 -    assert 1 <= T <= 1024
-+    assert 1 <= T <= 32768  # nanotb 32K lock (was 1024)
++    assert 1 <= T <= 32768  # FlashSWE 32K lock (was 1024)
      assert args.model in {"d12", "d24", "d36", "d48"}
  
      # set up DDP (distributed data parallel). torchrun sets this env variable
@@ -120,7 +120,7 @@
              pass
  
      timings = []
-+    _train_curve = []  # nanotb port change (9): keep GPU loss tensors per step; write train_curve.jsonl after loop
++    _train_curve = []  # FlashSWE port change (9): keep GPU loss tensors per step; write train_curve.jsonl after loop
      for step in range(args.num_iterations + 1):
          t0 = time.time()
          last_step = (step == args.num_iterations)
@@ -152,7 +152,7 @@
 -            log = dict(model=raw_model.state_dict(), code=code, args=args.__dict__)
 -            os.makedirs('logs/%s' % run_id, exist_ok=True)
 -            torch.save(log, 'logs/%s/model_step%06d.pt' % (run_id, step))
-+        if not go:  # nanotb clock budget spent (3600 s for the speedrun port; only a shortened smoke reaches it)
++        if not go:  # FlashSWE clock budget spent (3600 s for the speedrun port; only a shortened smoke reaches it)
 +            break
  
      # print the average of the last 20 timings, to get something smooth-ish
@@ -165,7 +165,7 @@
 -        log = dict(model=raw_model.state_dict(), code=code, args=args.__dict__)
 -        os.makedirs('logs/%s' % run_id, exist_ok=True)
 -        torch.save(log, 'logs/%s/final.pt' % run_id)
-+    if master_process:  # nanotb port changes (4), (9): final weights and per-step train_curve.jsonl go to --out
++    if master_process:  # FlashSWE port changes (4), (9): final weights and per-step train_curve.jsonl go to --out
 +        for _st, _ts, _ls in _train_curve:
 +            NC.log_train_point(args.out, _st, _ls, train_seconds=_ts)
 +        c = model_config

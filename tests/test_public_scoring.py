@@ -1,4 +1,4 @@
-"""Unit tests for public nanotb held-out scoring (nanotb.score + data/build_splits.py:render)."""
+"""Unit tests for public FlashSWE held-out scoring (flashswe.score + data/build_splits.py:render)."""
 import gzip
 import json
 import math
@@ -24,7 +24,7 @@ for _p in (REPO_ROOT, DATA_DIR):
         sys.path.insert(0, _p)
 
 from build_splits import render  # noqa: E402
-from nanotb.score import (  # noqa: E402
+from flashswe.score import (  # noqa: E402
     aggregate,
     assistant_spans,
     model_output_mask,

@@ -1,15 +1,15 @@
-# `gau_pp`: GAU++ Multi-Head Hybrid GAU Trunk — nanotb Architecture Ablation Port
+# `gau_pp`: GAU++ Multi-Head Hybrid GAU Trunk — FlashSWE Architecture Ablation Port
 
 ## Sources, Authors, and License
 
-1. **`nanotb` Speedrun Autoresearch Swarm (`sr` agents: `sr-40` hybrid GAU + SwiGLU ancestor, `sr-53` `MHGAU` trunk)**
-   - Authors: `nanotb` authors and speedrun autoresearch swarm agents
+1. **FlashSWE Speedrun Autoresearch Swarm (`sr` agents: `sr-40` hybrid GAU + SwiGLU ancestor, `sr-53` `MHGAU` trunk)**
+   - Authors: FlashSWE authors and speedrun autoresearch swarm agents
    - Foundational GAU reference: Weizhe Hua, Zihang Dai, Hanxiao Liu, Quoc V. Le (2022), *Transformer Quality in Linear Time* (<https://arxiv.org/abs/2202.10447>)
-   - License: **MIT License**, Copyright (c) 2026 nanotb authors.
-2. **`nanotb` Reference Trainer (`baselines/qwen3_130m/train.py`)**
-   - License: **MIT License**, Copyright (c) 2026 nanotb authors.
+   - License: **MIT License**, Copyright (c) 2026 FlashSWE authors.
+2. **FlashSWE Reference Trainer (`baselines/qwen3_130m/train.py`)**
+   - License: **MIT License**, Copyright (c) 2026 FlashSWE authors.
 
-## Scaled Configuration and Protocol Changes (`# nanotb:`)
+## Scaled Configuration and Protocol Changes (`# FlashSWE:`)
 
 1. **Architecture-only isolation**: Extracts the `MHGAU` + `SwiGLU` trunk in exact eager PyTorch (with FlashAttention-3 varlen on CUDA and an exact FP32 SDPA fallback on CPU), omitting all non-architecture swarm tricks (custom 32K BPE, extra data, 9-category role loss weighting, MTP-2/3 auxiliary heads, z-loss, SWA, 3-stage sequence curriculum, and test-time adaptation).
 2. **Iso-parameter ~130M scaling (`22,927,103` non-embedding parameters, `+0.47%` vs `qwen3_130m`)**:
@@ -19,7 +19,7 @@
 
 ## License
 
-MIT License, Copyright (c) 2026 nanotb authors.
+MIT License, Copyright (c) 2026 FlashSWE authors.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 

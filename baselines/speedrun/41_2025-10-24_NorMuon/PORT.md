@@ -1,4 +1,4 @@
-# Speedrun #41: 2025-10-24_NorMuon (2.345 min), nanotb port (32K lock)
+# Speedrun #41: 2025-10-24_NorMuon (2.345 min), FlashSWE port (32K lock)
 
 - Record: NorMuon (`2025-10-24_NorMuon`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #41 (2.345 minutes)
@@ -33,7 +33,7 @@
 - YaRN is fixed at 32K from step 0: `Yarn.reset()` keeps the recipe's RoPE base (`1024`) and half-truncated dims
   (`head_dim // 4`) and immediately applies `self.apply(3, 256)` once (from `3 * 128 = 384` to `256 * 128 = 32,768`,
   giving `attn_scale = 0.18898`). No window or YaRN transitions occur during training or validation.
-- Data chunking and BOS-aligned packing: sessions longer than 32,768 tokens (via `offsets.npy`) are split into consecutive chunks of at most 32,768 tokens via `NC.load_chunk_offsets` (BOS 128000 only at session starts). When `align_to_bos=True`, `_nanotb_data_generator` follows the recipe's `BOSFinder.next_batch` logic verbatim over those chunks: every sequence starts at a chunk start, `cu_seqlens` marks every chunk boundary (`<= 32,768`), and `idx` advances unconditionally on every loop iteration (matching `BOSFinder`'s exact `(start, end)` token ranges on the chunk stream, including `+1` target lookahead and rank-tail truncation).
+- Data chunking and BOS-aligned packing: sessions longer than 32,768 tokens (via `offsets.npy`) are split into consecutive chunks of at most 32,768 tokens via `NC.load_chunk_offsets` (BOS 128000 only at session starts). When `align_to_bos=True`, `_flashswe_data_generator` follows the recipe's `BOSFinder.next_batch` logic verbatim over those chunks: every sequence starts at a chunk start, `cu_seqlens` marks every chunk boundary (`<= 32,768`), and `idx` advances unconditionally on every loop iteration (matching `BOSFinder`'s exact `(start, end)` token ranges on the chunk stream, including `+1` target lookahead and rank-tail truncation).
 - Tokens per optimizer step: **unchanged** at `262,144` tokens/step (`1 x 32,768` per GPU, identical to the original
   `2048 * 16 * 8 = 262,144`, 0% change; 606.9M total tokens over 2,315 steps). `val_batch_size` is `32,768 * 8 = 262,144`
   (1 x 32K sequence/GPU, 40 steps for the same 10,485,760 val tokens, avoiding a 67 GiB bf16 logit allocation per GPU
@@ -42,8 +42,8 @@
 
 ## Other port changes (full diff in `PORT.diff`)
 
-1. Data loader (`_nanotb_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
-   via `nanotb_common` (`uint32` memmap, `BOS_ID = 128000`, BOS-aligned `<= 32,768` chunk batching via `NC.load_chunk_offsets` when `align_to_bos=True`, contiguous slicing when `align_to_bos=False`). Adds `--data`, `--out`, `--seed` CLI arguments (`--seed 0`
+1. Data loader (`_flashswe_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
+   via `flashswe_common` (`uint32` memmap, `BOS_ID = 128000`, BOS-aligned `<= 32,768` chunk batching via `NC.load_chunk_offsets` when `align_to_bos=True`, contiguous slicing when `align_to_bos=False`). Adds `--data`, `--out`, `--seed` CLI arguments (`--seed 0`
    keeps the record's unseeded run; non-zero seeds `torch.manual_seed`). Validation stays (every 250 steps and final step
    on `dev/tokens.bin`, outside the clock).
 2. Vocab size: `vocab_size = 128256` (`NC.VOCAB`, already a multiple of 128) in place of `50257` (padded to `50304`).
@@ -61,7 +61,7 @@
    `get_kernel("kernels-community/flash-attn3", version=1)` (`kernels 0.19.1` requires an explicit `version=` or
    `revision=`; cached for `torch 2.10+cu128` offline), and binds the startup dummy `.backward()` tensor to `LOCAL_RANK`
    instead of rank 0.
-7. Wrap-around: `_nanotb_data_generator` wraps chunk index `idx` (train) / token offset `pos` (eval) to 0 at epoch end (not reached in 2,315 steps: 606.9M < 2.07B
+7. Wrap-around: `_flashswe_data_generator` wraps chunk index `idx` (train) / token offset `pos` (eval) to 0 at epoch end (not reached in 2,315 steps: 606.9M < 2.07B
    train tokens).
 8. 32K lock: `train_max_seq_len = 32768`, all attention windows and YaRN fixed at 32,768 from step 0,
    BOS-aligned <=32,768 session chunk batching, `train_batch_size = 262144` (0% change), and `model.py`

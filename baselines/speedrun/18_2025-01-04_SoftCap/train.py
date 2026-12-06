@@ -19,8 +19,8 @@ from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.nn.attention.flex_attention import BlockMask, flex_attention
 import argparse
 import numpy as np
-from nanotb import clock  # nanotb port change (3): the judge's training clock
-import nanotb_common as NC  # nanotb port changes (1), (4): nanotb data files, checkpoint saving
+from flashswe import clock  # FlashSWE port change (3): the judge's training clock
+import flashswe_common as NC  # FlashSWE port changes (1), (4): FlashSWE data files, checkpoint saving
 
 # -----------------------------------------------------------------------------
 # Muon optimizer
@@ -263,7 +263,7 @@ class GPT(nn.Module):
         assert seq_len % BLOCK_SIZE == 0
         total_num_blocks = seq_len // BLOCK_SIZE
         assert inputs.ndim == 1
-        docs = (inputs == NC.BOS).cumsum(0)  # nanotb port change (1): sessions start with BOS 128000
+        docs = (inputs == NC.BOS).cumsum(0)  # FlashSWE port change (1): sessions start with BOS 128000
         docs_low = docs.view(-1, BLOCK_SIZE)[:, 0].contiguous()
         docs_high = docs.view(-1, BLOCK_SIZE)[:, -1].contiguous()
 
@@ -331,7 +331,7 @@ class GPT(nn.Module):
 # Our own simple Distributed Data Loader
 
 def _load_data_shard(path):
-    if os.path.isdir(path):  # nanotb port change (1): memory-mapped tokens.bin (uint32 Marin ids) of the split
+    if os.path.isdir(path):  # FlashSWE port change (1): memory-mapped tokens.bin (uint32 Marin ids) of the split
         return NC.load_tokens(os.path.dirname(path), os.path.basename(path))
     # only reads the header, returns header data
     # header is 256 int32
@@ -389,7 +389,7 @@ class Hyperparameters:
     val_bin = 'data/fineweb10B/fineweb_val_*.bin' # input .bin to eval validation loss on
     # optimization
     batch_size = 8*64*1024 # batch size in tokens (524,288 = 16 x 32,768, unchanged under 32K lock)
-    max_device_batch_size = 32*1024 # nanotb 32K lock: sequence length per FlexAttention call (was 64*1024)
+    max_device_batch_size = 32*1024 # FlashSWE 32K lock: sequence length per FlexAttention call (was 64*1024)
     num_iterations = 1390 # number of iterations to run
     cooldown_frac = 0.4 # fraction of training spent cooling down the learning rate
     bf16_embeds = True
@@ -399,7 +399,7 @@ class Hyperparameters:
     # implementation
     save_checkpoint = False
 args = Hyperparameters()
-# nanotb port change (1): the judge passes --data/--out/--seed
+# FlashSWE port change (1): the judge passes --data/--out/--seed
 _ap = argparse.ArgumentParser()
 _ap.add_argument('--data', required=True)
 _ap.add_argument('--out', required=True)
@@ -419,7 +419,7 @@ torch.cuda.set_device(local_rank)
 dist.init_process_group(backend='nccl', device_id=torch.device(local_rank))
 dist.barrier()
 master_process = (rank == 0) # this process will do logging, checkpointing etc.
-clock.init(_nt.out)  # nanotb: after init_process_group, so the clock header records the world size
+clock.init(_nt.out)  # FlashSWE: after init_process_group, so the clock header records the world size
 
 # begin logging
 logfile = None
@@ -454,7 +454,7 @@ print0('='*100)
 
 # there are only 50257 unique GPT-2 tokens; we extend to nearest multiple of 128 for efficiency. suggested to me by @Grad62304977.
 # this originates from Karpathy's experiments.
-model = GPT(vocab_size=NC.VOCAB, num_layers=12, num_heads=6, model_dim=768)  # nanotb port change (2): 128256 = 1002 * 128
+model = GPT(vocab_size=NC.VOCAB, num_layers=12, num_heads=6, model_dim=768)  # FlashSWE port change (2): 128256 = 1002 * 128
 model = model.cuda()
 if args.bf16_embeds:
     for m in model.modules():
@@ -489,7 +489,7 @@ def get_lr(it):
         return t / args.cooldown_frac
 schedulers = [torch.optim.lr_scheduler.LambdaLR(opt, get_lr) for opt in optimizers]
 
-# nanotb 32K lock (8): attention window fixed at 32,768 tokens (256 blocks) from step 0 (no window warmup)
+# FlashSWE 32K lock (8): attention window fixed at 32,768 tokens (256 blocks) from step 0 (no window warmup)
 def get_sliding_window_blocks(it):
     return args.max_device_batch_size // 128
 sliding_window_num_blocks = torch.tensor(args.max_device_batch_size // 128, dtype=torch.int32, device='cuda')
@@ -501,7 +501,7 @@ torch.cuda.synchronize()
 t0 = time.perf_counter()
 # begin training
 train_steps = args.num_iterations
-_curve_losses = []  # nanotb training-loss log (9): keep per-step GPU loss tensors out of the clock
+_curve_losses = []  # FlashSWE training-loss log (9): keep per-step GPU loss tensors out of the clock
 _curve_steps = []
 for step in range(train_steps + 1):
     last_step = (step == train_steps)
@@ -541,13 +541,13 @@ for step in range(train_steps + 1):
         t0 = time.perf_counter()
 
     if last_step:
-        if _curve_losses:  # nanotb training-loss log (9): average per-step loss across ranks and write train_curve.jsonl
+        if _curve_losses:  # FlashSWE training-loss log (9): average per-step loss across ranks and write train_curve.jsonl
             _curve_vec = torch.stack([x.float() for x in _curve_losses])
             dist.all_reduce(_curve_vec, op=dist.ReduceOp.AVG)
             if master_process:
                 for (_cs, _ct), _cl in zip(_curve_steps, _curve_vec.cpu().tolist()):
                     NC.log_train_point(_nt.out, _cs, _cl, train_seconds=_ct)
-        if master_process:  # nanotb port change (4): save the final weights to --out
+        if master_process:  # FlashSWE port change (4): save the final weights to --out
             NC.save_ckpt(_nt.out, NC.strip_prefix(model.state_dict()),
                          dict(gpt_config=dict(vocab_size=NC.VOCAB, num_layers=12, num_heads=6, model_dim=768),
                               steps=clock.steps(), train_seconds=clock.total()), NC.data_tokenizer(_nt.data))
@@ -588,7 +588,7 @@ for step in range(train_steps + 1):
     # logging
     approx_time = training_time_ms + 1000 * (time.perf_counter() - t0)
     print0(f'step:{step+1}/{train_steps} train_time:{approx_time:.0f}ms step_avg:{approx_time/timed_steps:.2f}ms', console=True)
-    if not go:  # nanotb clock budget spent
+    if not go:  # FlashSWE clock budget spent
         train_steps = step + 1  # run last_step validation and save on next iteration
 
 print0(f'peak memory consumption: {torch.cuda.max_memory_allocated() // 1024 // 1024} MiB')

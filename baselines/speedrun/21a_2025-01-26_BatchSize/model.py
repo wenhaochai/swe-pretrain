@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #21a port (2025-01-26_BatchSize).
+"""FlashSWE scoring interface for the speedrun #21a port (2025-01-26_BatchSize).
 The model classes are copied from orig_train.py (logged in
 records/track_1_short/2025-01-26_BatchSize/c44090cc-1b99-4c95-8624-38fb4b5834f9.txt);
 in eval mode (self.training == False) CastedLinear already runs F.linear(x, self.weight.type_as(x)) without FP8,
@@ -9,9 +9,9 @@ import torch
 from torch import Tensor, nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
-CONTEXT = 32768  # nanotb 32K lock
+CONTEXT = 32768  # FlashSWE 32K lock
 
 
 def norm(x: Tensor):

@@ -1,6 +1,6 @@
 # `qwen3_130m`: Qwen3 + MuonH Open-Track Reference Baseline (`154.2M` Total Parameters)
 
-`train.py` and `model.py` implement a 154.2M-parameter Qwen3 Transformer (`22.8M` non-embedding parameters plus untied `128,256 x 512` `embed` and `lm_head`; directory named `qwen3_130m` from its 100K-vocab configuration) trained from scratch at 32,768-token context with MuonH / AdamH / Adam inside the `900.0 s` `nanotb` training clock:
+`train.py` and `model.py` implement a 154.2M-parameter Qwen3 Transformer (`22.8M` non-embedding parameters plus untied `128,256 x 512` `embed` and `lm_head`; directory named `qwen3_130m` from its 100K-vocab configuration) trained from scratch at 32,768-token context with MuonH / AdamH / Adam inside the `900.0 s` FlashSWE training clock:
 
 ```bash
 torchrun --standalone --nproc_per_node=8 train.py --data <dir> --out <dir> --seed <int>
@@ -33,7 +33,7 @@ torchrun --standalone --nproc_per_node=8 train.py --data <dir> --out <dir> --see
 
 ## License
 
-MIT License, Copyright (c) 2026 nanotb authors.
+MIT License, Copyright (c) 2026 FlashSWE authors.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 

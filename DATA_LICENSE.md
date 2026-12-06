@@ -1,8 +1,8 @@
-# Data License and Attribution (`nanotb`)
+# Data License and Attribution (FlashSWE)
 
 ## 1. Public Development Dataset (`nvidia/Open-SWE-Traces` v1.1)
 
-The `nanotb` public development dataset is derived from **nvidia/Open-SWE-Traces v1.1** by NVIDIA (<https://huggingface.co/datasets/nvidia/Open-SWE-Traces>), licensed under the Creative Commons Attribution 4.0 International License (**CC BY 4.0**, <https://creativecommons.org/licenses/by/4.0/>). It was modified by the `nanotb` authors (converted to normalized trajectory JSON, filtered to drop malformed thinking and control tags, rendered with a chat template, tokenized, and partitioned into repository-disjoint splits).
+The FlashSWE public development dataset is derived from **nvidia/Open-SWE-Traces v1.1** by NVIDIA (<https://huggingface.co/datasets/nvidia/Open-SWE-Traces>), licensed under the Creative Commons Attribution 4.0 International License (**CC BY 4.0**, <https://creativecommons.org/licenses/by/4.0/>). It was modified by the FlashSWE authors (converted to normalized trajectory JSON, filtered to drop malformed thinking and control tags, rendered with a chat template, tokenized, and partitioned into repository-disjoint splits).
 
 Underlying software-engineering task instances originate from **AweAI-Team/Scale-SWE** (<https://huggingface.co/datasets/AweAI-Team/Scale-SWE>, CC BY 4.0) and **nebius/SWE-rebench-V2** (<https://huggingface.co/datasets/nebius/SWE-rebench-V2>, CC BY 4.0). Trajectory completions and tool calls are **AI-generated** by **DeepSeek-V4-Flash-0731** (<https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731>, MIT License). Code snippets inside tool outputs originate from open-source GitHub repositories licensed under `MIT`, `Apache-2.0`, `BSD-2-Clause`, or `BSD-3-Clause` (listed in [`LICENSES/REPOS.tsv`](LICENSES/REPOS.tsv) and per-record `repo` / `license` fields, with full license texts in [`LICENSES/`](LICENSES/)).
 
@@ -24,13 +24,13 @@ Built with Meta Llama 3
 Meta Llama 3 is licensed under the Meta Llama 3 Community License, Copyright © Meta Platforms, Inc. All Rights Reserved.
 ```
 
-If you redistribute `tokenizer.json` or checkpoints trained with this vocabulary, copy [`LICENSES/Llama-3-LICENSE.txt`](LICENSES/Llama-3-LICENSE.txt) (`LICENSE`) and [`LICENSES/Llama-3-NOTICE.txt`](LICENSES/Llama-3-NOTICE.txt) (`NOTICE`) alongside the redistributed files, and review Meta Llama 3 Community License Section 1.b.i (`"Llama 3"` model-name prefix when distributing a trained model) and Section 1.b.v (using Llama Materials or outputs to improve non-Llama large language models). Submissions are also free to train and use a custom permissive tokenizer under the `nanotb` scoring interface.
+If you redistribute `tokenizer.json` or checkpoints trained with this vocabulary, copy [`LICENSES/Llama-3-LICENSE.txt`](LICENSES/Llama-3-LICENSE.txt) (`LICENSE`) and [`LICENSES/Llama-3-NOTICE.txt`](LICENSES/Llama-3-NOTICE.txt) (`NOTICE`) alongside the redistributed files, and review Meta Llama 3 Community License Section 1.b.i (`"Llama 3"` model-name prefix when distributing a trained model) and Section 1.b.v (using Llama Materials or outputs to improve non-Llama large language models). Submissions are also free to train and use a custom permissive tokenizer under the FlashSWE scoring interface.
 
 ---
 
 ## 3. Citations
 
-If you use `nanotb` or the underlying trajectory datasets in academic work, please cite the upstream dataset papers alongside `nanotb`:
+If you use FlashSWE or the underlying trajectory datasets in academic work, please cite the upstream dataset papers alongside FlashSWE:
 
 ```bibtex
 @inproceedings{ahmad-etal-2026-open,

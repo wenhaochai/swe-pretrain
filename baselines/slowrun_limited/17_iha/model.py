@@ -1,4 +1,4 @@
-"""nanotb scoring interface for slowrun limited #17 (Interleaved Head Attention, qlabs-eng/slowrun bd719090 train.py).
+"""FlashSWE scoring interface for slowrun limited #17 (Interleaved Head Attention, qlabs-eng/slowrun bd719090 train.py).
 Uses PyTorch SDPA causal attention (matching FA3 causal attention at 32K) and NC.chunked_logits for both single-checkpoint
 and recency-weighted probability-averaging ensemble scoring. Context = 32768."""
 import math
@@ -10,7 +10,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 DEPTH, N_EMBD, N_HEAD = 30, 1792, 14
 MAX_SEQ_LEN = NC.CONTEXT_32K

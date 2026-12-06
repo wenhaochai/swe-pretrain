@@ -1,4 +1,4 @@
-# Speedrun #36: 2025-09-23_MuonCustomSizing (2.495 min), nanotb port (32K lock)
+# Speedrun #36: 2025-09-23_MuonCustomSizing (2.495 min), FlashSWE port (32K lock)
 
 - Record: MuonCustomSizing, perform mlp and attn reduce scatter in shared call (`2025-09-23_MuonCustomSizing`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #36 (2.495 minutes)
@@ -40,8 +40,8 @@
 
 ## Other port changes (full diff in `PORT.diff`)
 
-1. Data loader (`_nanotb_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
-   via `nanotb_common` (`uint32` memmap, `BOS_ID = 128000`). Adds `--data`, `--out`, `--seed` CLI arguments. Validation
+1. Data loader (`_flashswe_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
+   via `flashswe_common` (`uint32` memmap, `BOS_ID = 128000`). Adds `--data`, `--out`, `--seed` CLI arguments. Validation
    stays (every 125 steps and final step on `dev/tokens.bin`, outside the clock).
 2. Vocab size: `vocab_size = 128256` (`NC.VOCAB`, already a multiple of 128) in place of `50257` (padded to `50304`).
    No other GPT-2-specific tables exist in #36.
@@ -55,7 +55,7 @@
    - Replaces `from flash_attn_interface import flash_attn_varlen_func` with
      `get_kernel("kernels-community/flash-attn3", version=1).flash_attn_interface.flash_attn_varlen_func`.
    - Binds the startup dummy `.backward()` tensor to `LOCAL_RANK` and creates parent dirs for `logs/<uuid>.txt`.
-7. Wrap-around: `_nanotb_data_generator` wraps `idx` / `pos` to 0 at epoch end (not reached in 1,680 steps:
+7. Wrap-around: `_flashswe_data_generator` wraps `idx` / `pos` to 0 at epoch end (not reached in 1,680 steps:
    880.8M < 2.07B train tokens).
 8. 32K lock: documented in the section above.
 9. Training-loss log: records each step's detached training loss (`nats/token`) and `clock.total()` on GPU without

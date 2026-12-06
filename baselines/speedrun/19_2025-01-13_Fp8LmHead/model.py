@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #19 port (2025-01-13_Fp8LmHead).
+"""FlashSWE scoring interface for the speedrun #19 port (2025-01-13_Fp8LmHead).
 The model classes are copied from orig_train.py (logged in
 records/track_1_short/2025-01-13_Fp8LmHead/c51969c2-d04c-40a7-bcea-c092c3c2d11a.txt);
 in eval mode (self.training == False) GPT already runs self.lm_head(x) without FP8, and
@@ -9,9 +9,9 @@ import torch
 from torch import Tensor, nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
-CONTEXT = 32768  # nanotb 32K lock
+CONTEXT = 32768  # FlashSWE 32K lock
 
 
 def norm(x: Tensor):

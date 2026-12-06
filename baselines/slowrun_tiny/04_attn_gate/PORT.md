@@ -1,4 +1,4 @@
-# Slowrun tiny #4: per-head attention gate (val loss 3.385, 14.6 min), nanotb port (32K context lock)
+# Slowrun tiny #4: per-head attention gate (val loss 3.385, 14.6 min), FlashSWE port (32K context lock)
 
 - Record: Add gating per attention head
 - Track and number: NanoGPT Slowrun Tiny Track (15 min), #04 (val loss 3.385, 14.6 mins)
@@ -21,14 +21,14 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader (`_nanotb_sequences`, `DataLoader`). Builds `prepare_data.py`'s sequences in memory from `tokens.bin` +
+1. Data loader (`_flashswe_sequences`, `DataLoader`). Builds `prepare_data.py`'s sequences in memory from `tokens.bin` +
    `offsets.npy`: `train` concatenates whole sessions in `np.random.default_rng(0).permutation(N)` order up to
    100,000,000 tokens (`NC.slowrun_subset`: 2,297 sessions, 99,967,098 tokens); `dev` takes the first 10,000,000 tokens
    of `dev/tokens.bin`. Consecutive `(T+1)`-token sequences are shuffled with `RandomState(43)` (train) /
    `RandomState(42)` (dev), matching `prepare_data.py`. Adds `--data`, `--out`, `--seed` (`42 + args.seed`).
 2. Vocab 128256 (`NC.VOCAB`) in place of GPT-2's 50257. `token_bytes` for validation BPB comes from `_marin_token_bytes`
    (BOS 128000 and EOS 128001 count 0 bytes). `import tiktoken` is removed.
-3. nanotb clock: `clock.init(args.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around each
+3. FlashSWE clock: `clock.init(args.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around each
    optimizer step; stops when the 900 s Tiny Track budget is spent.
 4. Saving: rank 0 writes `<out>/{model.pt, config.json, tokenizer.json}` via `NC.save_ckpt` after training.
 5. `model.py`: standalone scoring interface (`load(ckpt_dir, device) -> NC.Model`, `context = 32768`) copying the

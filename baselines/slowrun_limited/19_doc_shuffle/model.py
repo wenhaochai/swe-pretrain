@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the slowrun limited #19 port (per-epoch document-level shuffling,
+"""FlashSWE scoring interface for the slowrun limited #19 port (per-epoch document-level shuffling,
 qlabs-eng/slowrun a4732774 train.py). Model classes are copied from orig_train.py, replacing FA3 with
 PyTorch causal SDPA so CPU and single-GPU scoring work without Hopper kernels. Context = 32768 (RULE_32K.md)."""
 from dataclasses import asdict, dataclass
@@ -10,10 +10,10 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 DEPTH, N_EMBD, N_HEAD = 30, 1792, 14
-MAX_SEQ_LEN = NC.CONTEXT_32K  # nanotb: 32K context lock
+MAX_SEQ_LEN = NC.CONTEXT_32K  # FlashSWE: 32K context lock
 WINDOW_PATTERN = "SSSL"
 LOGIT_CAP = 10.0
 
@@ -237,7 +237,7 @@ class GPT(nn.Module):
         return cos[None, :, None, :], sin[None, :, None, :]
 
     def _compute_window_sizes(self, config):
-        # nanotb: 32K context lock sets both long and short windows to 32,768
+        # FlashSWE: 32K context lock sets both long and short windows to 32,768
         long_w = short_w = config.sequence_len
         pattern = config.window_pattern.upper()
         char_to_w = {"L": (long_w, 0), "S": (short_w, 0)}
@@ -303,7 +303,7 @@ def _build_gpt(cfg, state, device, dupe_layers=None, dupe_loops=0):
                 p.data = src.to(device=device, dtype=torch.float32)
     if device.type == "cuda":
         m.transformer.wte.to(dtype=torch.bfloat16)
-        for mod in m.modules():  # nanotb: bf16 Linear weights match autocast and fit 3-model causal_check in 80 GiB
+        for mod in m.modules():  # FlashSWE: bf16 Linear weights match autocast and fit 3-model causal_check in 80 GiB
             if isinstance(mod, nn.Linear):
                 mod.to(dtype=torch.bfloat16)
     if dupe_layers is not None:
@@ -321,7 +321,7 @@ def load(ckpt_dir, device):
     ensemble_info = meta.get("logit_avg")
 
     if ensemble_info and len(ensemble_info) >= 2:
-        # nanotb: recipe's recency-weighted probability average across late epoch checkpoints
+        # FlashSWE: recipe's recency-weighted probability average across late epoch checkpoints
         members = []
         for entry in ensemble_info:
             st = torch.load(os.path.join(ckpt_dir, entry["file"]), map_location="cpu", weights_only=True, mmap=True)

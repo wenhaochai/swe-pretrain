@@ -37,7 +37,7 @@ def fa3():
 
 
 def softcap_logits(raw_logits, scale: float = SOFTCAP_SCALE, shift: float = SOFTCAP_SHIFT, temp: float = SOFTCAP_TEMP):
-    """# nanotb: speedrun #92 train.py line 2821 & model.py line 429: 23 * sigmoid((logits + 5) / 7.5)."""
+    """# FlashSWE: speedrun #92 train.py line 2821 & model.py line 429: 23 * sigmoid((logits + 5) / 7.5)."""
     return scale * torch.sigmoid((raw_logits.float() + shift) / temp)
 
 
@@ -62,7 +62,7 @@ def apply_rope(x, cos, sin):
 
 
 def _cpu_varlen_causal_attn(q, k, v, cu_seqlens, enable_gqa):
-    """# nanotb: exact f32-accumulated varlen causal attention fallback for CPU checks and CPU scoring."""
+    """# FlashSWE: exact f32-accumulated varlen causal attention fallback for CPU checks and CPU scoring."""
     outs = []
     idx64 = torch.arange(64, device=q.device)
     for i in range(cu_seqlens.numel() - 1):
@@ -215,7 +215,7 @@ def doc_boundaries(ids_2d):
 
 
 class _M:
-    """nanotb scoring model wrapper."""
+    """FlashSWE scoring model wrapper."""
 
     def __init__(self, model, tok, device, context):
         self.model, self.tok, self.device = model, tok, device

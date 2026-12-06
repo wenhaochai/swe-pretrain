@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #57 port (2026-01-04_MixedPrecisionInterweavedOptimizer) under the 32K lock.
+"""FlashSWE scoring interface for the speedrun #57 port (2026-01-04_MixedPrecisionInterweavedOptimizer) under the 32K lock.
 
 The model classes are copied from orig_train.py (logged in records/track_1_short/
 2026-01-04_MixedPrecisionInterweavedOptimizer/41f606b6-1b9c-46a3-b46e-2beff1521d18.txt). Partial key offset on layers
@@ -13,7 +13,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 CONTEXT = 32768
 BLOCK_SIZE = 128
@@ -118,7 +118,7 @@ class CausalSelfAttention(nn.Module):
             ve_gate_out = 2 * torch.sigmoid(F.linear(x[..., :12], ve_gate_w)).view(B, T, self.num_heads, 1)
             v = v + ve_gate_out * ve.view_as(v)
 
-        # nanotb: right-padded per-document causal SDPA matches cu_seqlens without token-dependent backend switching
+        # FlashSWE: right-padded per-document causal SDPA matches cu_seqlens without token-dependent backend switching
         y = NC.doc_causal_sdpa(q, k, v, attn_args.doc_splits, attn_args.window, attn_args.attn_scale)
         y = y * torch.sigmoid(F.linear(x[..., :12], attn_gate_w)).view(B, T, self.num_heads, 1)
         y = y.contiguous().view(B, T, self.num_heads * self.head_dim)

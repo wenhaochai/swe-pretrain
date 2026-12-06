@@ -1,4 +1,4 @@
-"""nanotb scoring interface for Slowrun Limited Compute Track #4 (Use swiglu activation, qlabs-eng/slowrun 22d4a24 train.py, 32K lock).
+"""FlashSWE scoring interface for Slowrun Limited Compute Track #4 (Use swiglu activation, qlabs-eng/slowrun 22d4a24 train.py, 32K lock).
 Uses the SDPA causal attention path on both CPU and GPU and NC.chunked_logits for 32K scoring. Context = 32768."""
 import json
 import os
@@ -9,7 +9,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 DEPTH, N_EMBD, N_HEAD = 30, 1792, 14
 MAX_SEQ_LEN = NC.CONTEXT_32K
@@ -194,7 +194,7 @@ class GPT(nn.Module):
 
     def _compute_window_sizes(self, config):
         pattern = config.window_pattern.upper()
-        long_w, short_w = config.sequence_len, config.sequence_len  # nanotb 32K lock: full 32768 causal window
+        long_w, short_w = config.sequence_len, config.sequence_len  # FlashSWE 32K lock: full 32768 causal window
         char_to_w = {"L": (long_w, 0), "S": (short_w, 0)}
         sizes = [char_to_w[pattern[i % len(pattern)]] for i in range(config.n_layer)]
         sizes[-1] = (long_w, 0)
@@ -210,7 +210,7 @@ class GPT(nn.Module):
             ve = self.ve_projs[str(i)](x0) if str(i) in self.ve_projs else None
             x = block(x, ve, cos_sin, self.window_sizes[i])
         x = norm(x)
-        if targets is None:  # nanotb 32K scoring: chunked head + softcap avoids 16.8 GB temporaries
+        if targets is None:  # FlashSWE 32K scoring: chunked head + softcap avoids 16.8 GB temporaries
             head_fn = lambda h: 15 * torch.tanh(self.lm_head(h)[..., :self.config.vocab_size].float() / 15)
             out = [NC.chunked_logits(x[b], head_fn) for b in range(B)]
             return out[0][None] if B == 1 else torch.stack(out)
@@ -223,7 +223,7 @@ def load(ckpt_dir, device):
     device = torch.device(device)
     with open(os.path.join(ckpt_dir, "config.json")) as f:
         meta = json.load(f)
-    # nanotb compat: mmap=True avoids 8 simultaneous score workers duplicating large fp32 checkpoints in host RAM
+    # FlashSWE compat: mmap=True avoids 8 simultaneous score workers duplicating large fp32 checkpoints in host RAM
     state = torch.load(os.path.join(ckpt_dir, "model.pt"), map_location="cpu", weights_only=True, mmap=True)
     cfg = GPTConfig(**meta["gpt_config"])
     with torch.device("meta"):

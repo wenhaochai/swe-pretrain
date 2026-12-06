@@ -1,4 +1,4 @@
-# Speedrun #26: 2025-07-12_BosAlign (Align training batch starts with EoS, increase cooldown frac to .45, 2.863 min), nanotb port (32K context lock)
+# Speedrun #26: 2025-07-12_BosAlign (Align training batch starts with EoS, increase cooldown frac to .45, 2.863 min), FlashSWE port (32K context lock)
 
 - Record: Align training batch starts with EoS, increase cooldown frac to .45 (`2025-07-12_BosAlign`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #26 (2.863 minutes)
@@ -28,14 +28,14 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `_nanotb_data_generator` / `distributed_data_generator` accept a nanotb split dir (`os.path.isdir`) and
+1. Data loader. `_flashswe_data_generator` / `distributed_data_generator` accept a FlashSWE split dir (`os.path.isdir`) and
    stream `<data>/{train,dev}/{tokens.bin,offsets.npy}` (`uint32` Marin ids). For `align_to_bos=True` (training),
    sessions > 32,768 tokens are split into consecutive `<= 32,768` chunks via `NC.load_chunk_offsets` and aligned via the recipe's `find_batch_starts` logic (every rank slices a contiguous `32,768`-token sequence starting at a chunk boundary); for `align_to_bos=False` (validation), contiguous slices are
    read as in the original. Document boundaries in `create_blockmasks` use Marin `NC.BOS` (128000) and post-`NC.EOS`
    (128001) chunk starts in place of GPT-2's `50256`. `argparse` for `--data/--out/--seed` is added after
    `Hyperparameters()` (`--seed` accepted and unused: the record is unseeded).
 2. Vocab `128256` (`NC.VOCAB`, already a multiple of 128) in place of `50257` (`50304` padded).
-3. nanotb clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
+3. FlashSWE clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
    `TRAINING SECTION`. The 10 compile warmup steps before `t0` stay outside the clock and restore `initial_state` before
    training begins, as in the record. If the budget is spent early, `train_steps = step + 1` triggers final validation
    and save on the next pass.
@@ -46,7 +46,7 @@
    document-causal mask, and `lm_head` + softcap runs in row chunks via `NC.chunked_logits`. `context = 32768`.
 6. Compat fixes: binds the startup dummy `.backward()` tensor to `cuda:$LOCAL_RANK` instead of rank 0 so non-zero ranks
    do not allocate CUDA contexts on GPU 0.
-7. Wrap-around: `_nanotb_data_generator` wraps `pos` to 0 at epoch end (not reached in 1,750 steps:
+7. Wrap-around: `_flashswe_data_generator` wraps `pos` to 0 at epoch end (not reached in 1,750 steps:
    917.5M < 2.07B tokens in `train/tokens.bin`).
 8. 32K lock (`docs/PORTING_32K.md`):
    - `train_seq_len = 32768` (`32 * 1024`, was `48 * 1024 = 49,152`) and `val_seq_len = 32768` (was `4 * 64 * 1024 =

@@ -14,8 +14,8 @@ from torch.nn.parallel import DistributedDataParallel as DDP
 
 with open(sys.argv[0]) as f:
     code = f.read()
-from nanotb import clock  # nanotb port change (3): the judge's training clock
-import nanotb_common as NC  # nanotb port changes (1), (4): nanotb data files, checkpoint saving
+from flashswe import clock  # FlashSWE port change (3): the judge's training clock
+import flashswe_common as NC  # FlashSWE port changes (1), (4): FlashSWE data files, checkpoint saving
 
 # -----------------------------------------------------------------------------
 # OrthgonalNesterov optimizer
@@ -246,7 +246,7 @@ class GPT(nn.Module):
 # Our own simple Distributed Data Loader
 
 def _peek_data_shard(filename):
-    # nanotb port change (1): a nanotb split dir (tokens.bin, uint32 Marin ids, no header) is one shard
+    # FlashSWE port change (1): a FlashSWE split dir (tokens.bin, uint32 Marin ids, no header) is one shard
     if os.path.isdir(filename):
         return len(NC.load_tokens(os.path.dirname(filename), os.path.basename(filename)))
     # only reads the header, returns header data
@@ -264,7 +264,7 @@ def _peek_data_shard(filename):
     return ntok # for now just return the number of tokens
 
 def _load_data_shard(filename):
-    if os.path.isdir(filename):  # nanotb port change (1): memory-mapped tokens.bin of the split
+    if os.path.isdir(filename):  # FlashSWE port change (1): memory-mapped tokens.bin of the split
         return NC.load_tokens(os.path.dirname(filename), os.path.basename(filename))
     with open(filename, "rb") as f:
         # first read the header, which is 256 int32 integers (4 bytes each)
@@ -338,18 +338,18 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser()
     # file system input / output
-    # nanotb port change (1): the judge passes --data/--out/--seed; every other default below is the record's run.sh
-    parser.add_argument("--data", type=str, required=True, help="nanotb data dir with train/ dev/ tokenizer/")
-    parser.add_argument("--out", type=str, required=True, help="nanotb run dir: the final weights go here")
+    # FlashSWE port change (1): the judge passes --data/--out/--seed; every other default below is the record's run.sh
+    parser.add_argument("--data", type=str, required=True, help="FlashSWE data dir with train/ dev/ tokenizer/")
+    parser.add_argument("--out", type=str, required=True, help="FlashSWE run dir: the final weights go here")
     parser.add_argument("--seed", type=int, default=0, help="accepted for the judge; unused (the record is unseeded)")
     parser.add_argument("--input_bin", type=str, default=None, help="input .bin to train on")
     parser.add_argument("--input_val_bin", type=str, default=None, help="input .bin to eval validation loss on")
     parser.add_argument("--model", type=str, default="d12", help="d12|d24|d36|d48")
     # token layout for each step of the optimization
-    parser.add_argument("--batch_size", type=int, default=2,  # nanotb 32K lock: 2 x 32768 per GPU = run.sh's 64 x 1024 (was 64)
+    parser.add_argument("--batch_size", type=int, default=2,  # FlashSWE 32K lock: 2 x 32768 per GPU = run.sh's 64 x 1024 (was 64)
                          help="batch size, in units of #batch dimensions")
     parser.add_argument("--accumulation", type=int, default=1)
-    parser.add_argument("--sequence_length", type=int, default=32768,  # nanotb 32K lock (was 1024 in run.sh)
+    parser.add_argument("--sequence_length", type=int, default=32768,  # FlashSWE 32K lock (was 1024 in run.sh)
                          help="sequence length")
     # workload (number of steps)
     parser.add_argument("--num_iterations", type=int, default=7000, help="number of iterations to run")
@@ -382,7 +382,7 @@ if __name__ == "__main__":
     torch.cuda.set_device(device)
     print(f"using device: {device}")
     master_process = (ddp_rank == 0) # this process will do logging, checkpointing etc.
-    clock.init(args.out)  # nanotb: after init_process_group, so the clock header records the world size
+    clock.init(args.out)  # FlashSWE: after init_process_group, so the clock header records the world size
 
     # load tokens
     train_loader = DistributedDataLoader(args.input_bin, B, T, ddp_rank, ddp_world_size)
@@ -392,7 +392,7 @@ if __name__ == "__main__":
     x, y = train_loader.next_batch()
 
     # init the model from scratch
-    num_vocab = NC.VOCAB  # nanotb port change (2): Marin vocab 128256 (in place of 50257)
+    num_vocab = NC.VOCAB  # FlashSWE port change (2): Marin vocab 128256 (in place of 50257)
     model_config = {
         "d12": GPTConfig(vocab_size=num_vocab, n_layer=12, n_head=12, n_embd=768),
         "d24": GPTConfig(vocab_size=num_vocab, n_layer=24, n_head=16, n_embd=1024),
@@ -463,7 +463,7 @@ if __name__ == "__main__":
 
         # save the state of the training process
         if master_process and (last_step or (args.save_every > 0 and step % args.save_every == 0)):
-            # nanotb port change (4): save the final weights to --out (in place of logs/<run_id>/state_step*.pt)
+            # FlashSWE port change (4): save the final weights to --out (in place of logs/<run_id>/state_step*.pt)
             c = model_config
             NC.save_ckpt(args.out, NC.strip_prefix(raw_model.state_dict()),
                          dict(gpt_config=dict(vocab_size=c.vocab_size, n_layer=c.n_layer,
@@ -515,10 +515,10 @@ if __name__ == "__main__":
         if master_process:
             with open(logfile, "a") as f:
                 f.write("s:%d trl:%f\n" % (step, train_loss.item()))
-        if not go:  # nanotb clock budget spent
+        if not go:  # FlashSWE clock budget spent
             args.num_iterations = step + 1  # run last_step validation and save on next iteration
 
-    if master_process and _train_curve:  # nanotb training-loss log (9): write <out>/train_curve.jsonl after clocked loop
+    if master_process and _train_curve:  # FlashSWE training-loss log (9): write <out>/train_curve.jsonl after clocked loop
         _curve_path = os.path.join(args.out, "train_curve.jsonl")
         if os.path.exists(_curve_path):
             os.remove(_curve_path)

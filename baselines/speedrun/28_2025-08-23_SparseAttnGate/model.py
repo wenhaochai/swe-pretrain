@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #28 port (2025-08-23_SparseAttnGate).
+"""FlashSWE scoring interface for the speedrun #28 port (2025-08-23_SparseAttnGate).
 The model classes are copied from orig_train.py (records/track_1_short/2025-08-23_SparseAttnGate/
 020630eb-2191-4ba2-9ee4-4cdc94316943.txt). In eval mode (self.training == False) CastedLinear (including the
 per-head sparse attention gate `dampen`), merged qkvo_w, and transposed MLP parameters (c_fc, c_proj) run bf16 F.linear
@@ -10,9 +10,9 @@ import torch
 from torch import Tensor, nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
-CONTEXT = 32768  # nanotb 32K lock
+CONTEXT = 32768  # FlashSWE 32K lock
 
 
 def norm(x: Tensor):

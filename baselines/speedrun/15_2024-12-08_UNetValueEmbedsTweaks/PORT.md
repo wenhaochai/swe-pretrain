@@ -1,4 +1,4 @@
-# Speedrun #15: 2024-12-08_UNetValueEmbedsTweaks (U-net pattern value embeddings, assorted code optimizations, 3.95 min), nanotb port (32K context lock)
+# Speedrun #15: 2024-12-08_UNetValueEmbedsTweaks (U-net pattern value embeddings, assorted code optimizations, 3.95 min), FlashSWE port (32K context lock)
 
 - Record: U-net pattern value embeddings, assorted code optimizations (`2024-12-08_UNetValueEmbedsTweaks`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #15 (3.95 minutes)
@@ -25,14 +25,14 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a nanotb split dir (`Path.is_dir()`) and memory-map its
+1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a FlashSWE split dir (`Path.is_dir()`) and memory-map its
    `tokens.bin` (uint32 Marin ids) as one shard; `DistributedDataLoader` accepts a directory path directly and converts
    numpy uint32 slices via int64 to `torch.int32`/`torch.int64` on CUDA. Document boundaries use `idx == NC.BOS` (128000)
    in place of `idx == 50256`. `argparse` for `--data/--out/--seed` is added after `Hyperparameters()` (`--seed` accepted
    and unused: the record is unseeded).
 2. Vocab 128256 (`NC.VOCAB`) in place of 50304 (128256 is already a multiple of 128; `wte`, `vte` of shape
    `128256 x 4608`, and `lm_head` all resize to 128256).
-3. nanotb clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
+3. FlashSWE clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
    `TRAINING SECTION`. If the budget is spent early, `args.num_iterations = step + 1` triggers final validation and save
    on the next pass.
 4. Saving: at `last_step` (where `torch.save` was commented out in `orig_train.py`), rank 0 writes `NC.save_ckpt(_nt.out, ...)`.

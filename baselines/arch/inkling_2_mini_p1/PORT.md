@@ -1,4 +1,4 @@
-# `inkling_2_mini_p1`: Inkling 2 Mini Single-Pass (`loop_num_passes = 1`) — nanotb Architecture Ablation Port
+# `inkling_2_mini_p1`: Inkling 2 Mini Single-Pass (`loop_num_passes = 1`) — FlashSWE Architecture Ablation Port
 
 ## Sources, Authors, and Licenses
 
@@ -11,10 +11,10 @@
    - Modeling code: <https://github.com/huggingface/transformers> (`src/transformers/models/inkling2_loop/{configuration,modeling,modular}_inkling2_loop.py`) at commit `b62646bbda836d467060b7e3d64028202079b77d` (Copyright 2026 the HuggingFace Team)
    - Technical report: Thinking Machines Lab, *Introducing Inkling 2 Mini* (<https://thinkingmachines.ai/news/inkling-2-mini/>)
    - License: **Apache License 2.0** (full license text in [`../../../LICENSES/Apache-2.0.txt`](../../../LICENSES/Apache-2.0.txt)).
-3. **`nanotb` Reference Trainer (`baselines/qwen3_130m/train.py`)**
-   - License: **MIT License**, Copyright (c) 2026 nanotb authors.
+3. **FlashSWE Reference Trainer (`baselines/qwen3_130m/train.py`)**
+   - License: **MIT License**, Copyright (c) 2026 FlashSWE authors.
 
-## Scaled Configuration and Protocol Changes (`# nanotb:`)
+## Scaled Configuration and Protocol Changes (`# FlashSWE:`)
 
 1. **Single-pass ablation (`loop_num_passes = 1`)**: Runs the 12 physical layers (`3` prelude + `6` core + `3` coda) once per token (`12` logical visits: `10` sliding-1024 + `2` full-32K) instead of repeating the 6 core layers 3 times (`24` logical visits). Cross-pass `message_queries` and `MessageGate` parameters (used only on pass 2+) are frozen during single-pass training so optimizer groups see no `None` gradients.
 2. **Iso-parameter ~130M dense scaling (`22,772,352` non-embedding parameters)**:
@@ -26,10 +26,10 @@
 
 ## Upstream License Notices
 
-### NextTransformer / nanotb (MIT License)
+### NextTransformer / FlashSWE (MIT License)
 
 Copyright (c) 2026 NextTransformer contributors
-Copyright (c) 2026 nanotb authors
+Copyright (c) 2026 FlashSWE authors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 

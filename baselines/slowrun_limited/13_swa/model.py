@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the slowrun limited #13 port (SWA, qlabs-eng/slowrun 5f39cd82 train.py, 32K lock).
+"""FlashSWE scoring interface for the slowrun limited #13 port (SWA, qlabs-eng/slowrun 5f39cd82 train.py, 32K lock).
 Model classes are copied from orig_train.py; attention uses an SDPA fallback path (full 32,768-token causal window
 under RULE_32K.md, CPU- and GPU-capable), and scoring evaluates the recipe's recency-weighted probability ensemble over
 the saved epoch checkpoints (or NC.chunked_logits when a single checkpoint is saved). Context = 32,768."""
@@ -11,7 +11,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 DEPTH, N_EMBD, N_HEAD = 30, 1792, 14
 MAX_SEQ_LEN = NC.CONTEXT_32K
@@ -184,7 +184,7 @@ class GPT(nn.Module):
 
     def _compute_window_sizes(self, config):
         pattern = config.window_pattern.upper()
-        long_w = short_w = config.sequence_len  # nanotb 32K lock: every window = 32,768
+        long_w = short_w = config.sequence_len  # FlashSWE 32K lock: every window = 32,768
         char_to_w = {"L": (long_w, 0), "S": (short_w, 0)}
         sizes = [char_to_w[pattern[i % len(pattern)]] for i in range(config.n_layer)]
         sizes[-1] = (long_w, 0)

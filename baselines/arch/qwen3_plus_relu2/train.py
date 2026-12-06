@@ -18,13 +18,13 @@ import torch.distributed as dist
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-for _p in (os.environ.get("NANOTB_ROOT"), os.path.dirname(os.path.dirname(os.path.dirname(HERE)))):
-    if _p and os.path.isdir(os.path.join(_p, "nanotb")) and _p not in sys.path:
+for _p in (os.environ.get("FLASHSWE_ROOT"), os.path.dirname(os.path.dirname(os.path.dirname(HERE)))):
+    if _p and os.path.isdir(os.path.join(_p, "flashswe")) and _p not in sys.path:
         sys.path.append(_p)
-from nanotb import clock  # noqa: E402
+from flashswe import clock  # noqa: E402
 
 import model as M  # noqa: E402
-import nanotb_common as NC  # noqa: E402  # nanotb: tokenizer lookup + per-step train_curve.jsonl
+import flashswe_common as NC  # noqa: E402  # FlashSWE: tokenizer lookup + per-step train_curve.jsonl
 
 
 def parse():
@@ -33,15 +33,15 @@ def parse():
     ap.add_argument("--out", required=True)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--tokenizer", default=None, help="Path to tokenizer.json (defaults to <data>/tokenizer/tokenizer.json)")
-    # nanotb: arch-ablation protocol runs at lr_mult = 1.0 (overridable via LR_MULT or --lr_mult)
+    # FlashSWE: arch-ablation protocol runs at lr_mult = 1.0 (overridable via LR_MULT or --lr_mult)
     ap.add_argument("--lr_mult", type=float, default=float(os.environ.get("LR_MULT", 1.0)))
     ap.add_argument("--steps", type=int, default=4959)
     ap.add_argument("--batch", type=int, default=int(os.environ.get("BATCH_SIZE", "16")))        # windows per step (global)
     ap.add_argument("--seq_len", type=int, default=int(os.environ.get("SEQ_LEN", "32768")))
     ap.add_argument("--eval_split", default="dev")
     ap.add_argument("--eval_windows", type=int, default=0)  # 0 = all
-    ap.add_argument("--time_schedule", type=int, default=0)  # nanotb: step-based schedule for the 4,959-step architecture ablation
-    ap.add_argument("--max_steps", type=int, default=int(os.environ.get("MAX_STEPS", 0)))  # nanotb: optional smoke env
+    ap.add_argument("--time_schedule", type=int, default=0)  # FlashSWE: step-based schedule for the 4,959-step architecture ablation
+    ap.add_argument("--max_steps", type=int, default=int(os.environ.get("MAX_STEPS", 0)))  # FlashSWE: optional smoke env
     ap.add_argument("--compile", type=int, default=1)
     ap.add_argument("--ce_chunk", type=int, default=8192)
     ap.add_argument("--log_every", type=int, default=50)
@@ -90,7 +90,7 @@ class Loader:
             uniq = torch.from_numpy(np.unique(np.concatenate(allw)))   # rows of the embedding with a gradient this step
             t = torch.from_numpy(ids)
             cu, mx = M.doc_boundaries(t)
-            if torch.cuda.is_available():   # nanotb: pin host buffers on GPU; plain tensors on CPU
+            if torch.cuda.is_available():   # FlashSWE: pin host buffers on GPU; plain tensors on CPU
                 self.q.put((t.flatten().pin_memory(), cu.pin_memory(), mx, uniq.pin_memory()))
             else:
                 self.q.put((t.flatten(), cu, mx, uniq))
@@ -292,7 +292,7 @@ def flops_per_token(c, T):
     causal count (half the attention map), with 2-matrix ReLU^2 MLP (`2 * 2 * D * I`)."""
     D, I, L, H, V = c["hidden"], c["inter"], c["layers"], c["heads"], c["vocab"]
     hd = c["head_dim"]
-    mlp = 2 * 2 * D * I  # nanotb: 2-matrix ReLU^2 MLP (c_fc + c_proj)
+    mlp = 2 * 2 * D * I  # FlashSWE: 2-matrix ReLU^2 MLP (c_fc + c_proj)
     qkv = 2 * D * (H * hd + 2 * c["kv_heads"] * hd)
     attn_full = (2 * T * T * H * hd + 3 * T * T * H + 2 * T * T * hd * H) / T
     dense = 2 * (H * hd) * D
@@ -310,7 +310,7 @@ def main():
         torch.cuda.set_device(local)
         device = torch.device("cuda", local)
         torch.backends.cuda.matmul.allow_tf32 = True   # f32 matmuls are only the Newton-Schulz iterations
-    else:   # nanotb: CPU gloo fallback for unit and smoke tests without GPUs
+    else:   # FlashSWE: CPU gloo fallback for unit and smoke tests without GPUs
         dist.init_process_group("gloo")
         rank, world = dist.get_rank(), dist.get_world_size()
         device = torch.device("cpu")
@@ -332,7 +332,7 @@ def main():
 
     global _ce_chunk_c
     global _adamh_c
-    if args.compile and device.type == "cuda":   # nanotb: skip torch.compile during CPU smoke checks
+    if args.compile and device.type == "cuda":   # FlashSWE: skip torch.compile during CPU smoke checks
         M.compile_blocks()
         _ce_chunk_c = torch.compile(_ce_chunk)
         _adamh_c = torch.compile(_adamh)
@@ -347,7 +347,7 @@ def main():
         group_of[p] = "adam"
     works = {"muon": [], "head": [], "adam": []}
 
-    def _all_reduce_avg(t):   # nanotb: ReduceOp.AVG on NCCL; exact fallback on single-rank / CPU gloo
+    def _all_reduce_avg(t):   # FlashSWE: ReduceOp.AVG on NCCL; exact fallback on single-rank / CPU gloo
         if world == 1:
             return None
         if device.type == "cuda":
@@ -429,8 +429,8 @@ def main():
         if args.wandb:
             try:
                 import wandb
-                wb = wandb.init(project="nanotb", name=args.wandb, config=vars(args),
-                                mode=os.environ.get("NANOTB_WANDB_MODE", "offline"))
+                wb = wandb.init(project="flashswe", name=args.wandb, config=vars(args),
+                                mode=os.environ.get("FLASHSWE_WANDB_MODE", "offline"))
             except Exception as e:
                 print("wandb off:", e, flush=True)
         logf = open(os.path.join(args.out, "train_log.jsonl"), "w", buffering=1)

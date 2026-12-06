@@ -1,4 +1,4 @@
-# Speedrun #14: 2024-12-04_ValueEmbed (Value Embeddings, 4.41 min), nanotb port (32K context lock)
+# Speedrun #14: 2024-12-04_ValueEmbed (Value Embeddings, 4.41 min), FlashSWE port (32K context lock)
 
 - Record: Value Embeddings (`2024-12-04_ValueEmbed`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #14 (4.41 minutes)
@@ -26,14 +26,14 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a nanotb split dir (`os.path.isdir`) and memory-map its
+1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a FlashSWE split dir (`os.path.isdir`) and memory-map its
    `tokens.bin` (uint32 Marin ids) as one shard; `DistributedDataLoader` accepts a directory path directly; batching is
    the recipe's own (contiguous tokens per rank, no alignment). Document boundaries in `document_causal_mask` use
    `idx == NC.BOS` (128000) in place of `idx == 50256`. `argparse` for `--data/--out/--seed` is added after
    `Hyperparameters()` (`--seed` accepted and unused: the record is unseeded).
 2. Vocab 128256 (`NC.VOCAB`) in place of 50304 (128256 is already a multiple of 128; `wte`, `vte` of shape
    `128256 x 9216`, and `lm_head` all resize to 128256).
-3. nanotb clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
+3. FlashSWE clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
    `TRAINING SECTION`. If the budget is spent early, `args.num_iterations = step + 1` triggers final validation and save
    on the next pass.
 4. Saving: the last-step `torch.save(logs/<run>/state_step*.pt)` becomes `NC.save_ckpt(_nt.out, ...)` of the model weights.

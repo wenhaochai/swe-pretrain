@@ -8,7 +8,7 @@ Usage:
 
 import os
 os.environ["PYTORCH_ALLOC_CONF"] = "expandable_segments:True"
-os.environ.setdefault("WANDB_MODE", "offline")  # nanotb compat (6): compute nodes run offline
+os.environ.setdefault("WANDB_MODE", "offline")  # FlashSWE compat (6): compute nodes run offline
 import gc
 import math
 import time
@@ -22,13 +22,13 @@ from contextlib import nullcontext
 import numpy as np
 import torch
 import torch._dynamo
-torch._dynamo.config.cache_size_limit = 64  # nanotb compat (6): avoid Dynamo cache limit across eval/train/dupe graphs
+torch._dynamo.config.cache_size_limit = 64  # FlashSWE compat (6): avoid Dynamo cache limit across eval/train/dupe graphs
 import torch.nn as nn
 import torch.nn.functional as F
 import torch.distributed as dist
 from torch import Tensor
 from torch.utils.checkpoint import checkpoint
-try:  # nanotb compat: optional wandb (no-op if uninstalled; offline by default)
+try:  # FlashSWE compat: optional wandb (no-op if uninstalled; offline by default)
     os.environ.setdefault("WANDB_MODE", "offline")
     import wandb
 except ImportError:
@@ -40,8 +40,8 @@ except ImportError:
             def finish(self, *a, **kw): pass
         init = staticmethod(lambda *a, **kw: wandb._Run())
 
-from nanotb import clock  # nanotb (3): training clock
-import nanotb_common as NC  # nanotb (1), (2), (4): nanotb data loader, Marin vocab, checkpoint helpers
+from flashswe import clock  # FlashSWE (3): training clock
+import flashswe_common as NC  # FlashSWE (1), (2), (4): FlashSWE data loader, Marin vocab, checkpoint helpers
 
 _script_start = time.time()
 
@@ -50,7 +50,7 @@ _script_start = time.time()
 # =============================================================================
 
 parser = argparse.ArgumentParser(description="Train GPT model")
-parser.add_argument("--device-batch-size", type=int, default=1)  # nanotb 32K lock (8): 1 x 32768 tok/GPU, grad_accum=2 -> 524,288 tok/step
+parser.add_argument("--device-batch-size", type=int, default=1)  # FlashSWE 32K lock (8): 1 x 32768 tok/GPU, grad_accum=2 -> 524,288 tok/step
 parser.add_argument("--num-epochs", type=int, default=12)
 parser.add_argument("--patience", type=int, default=-1)
 parser.add_argument("--run", type=str, default=None)
@@ -86,7 +86,7 @@ parser.add_argument("--checkpoint-avg", type=int, default=0,
                     help="Number of late checkpoints to average (0=disabled)")
 parser.add_argument("--logit-cap", type=float, default=10.0,
                     help="Logit soft-capping value (0=disabled)")
-# nanotb (1): judge CLI interface (--data, --out, --seed); recipe defaults above stay unchanged
+# FlashSWE (1): judge CLI interface (--data, --out, --seed); recipe defaults above stay unchanged
 parser.add_argument("--data", type=str, required=True)
 parser.add_argument("--out", type=str, required=True)
 parser.add_argument("--seed", type=int, default=0)
@@ -105,7 +105,7 @@ DEPTH = args.n_layer if args.n_layer is not None else 12
 N_EMBD = args.n_embd if args.n_embd is not None else 768
 N_HEAD = args.n_head if args.n_head is not None else 6
 HEAD_DIM = N_EMBD // N_HEAD
-MAX_SEQ_LEN = NC.CONTEXT_32K  # nanotb 32K lock (8): 32,768 context length (was 2048)
+MAX_SEQ_LEN = NC.CONTEXT_32K  # FlashSWE 32K lock (8): 32,768 context length (was 2048)
 WINDOW_PATTERN = "SSSL"
 TOTAL_BATCH_SIZE = args.total_batch_size
 EVAL_TOKENS = 10_000_000
@@ -204,7 +204,7 @@ def _load_fa3():
             return None
         os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
         from kernels import get_kernel
-        return get_kernel("kernels-community/flash-attn3", version=1).flash_attn_interface  # nanotb compat (6): cached versioned FA3 for torch 2.10+cu128
+        return get_kernel("kernels-community/flash-attn3", version=1).flash_attn_interface  # FlashSWE compat (6): cached versioned FA3 for torch 2.10+cu128
     except Exception:
         return None
 
@@ -401,7 +401,7 @@ class GPT(nn.Module):
 
     def _compute_window_sizes(self, config):
         pattern = config.window_pattern.upper()
-        long_w, short_w = config.sequence_len, config.sequence_len  # nanotb 32K lock (8): full 32,768 causal window on all layers
+        long_w, short_w = config.sequence_len, config.sequence_len  # FlashSWE 32K lock (8): full 32,768 causal window on all layers
         char_to_w = {"L": (long_w, 0), "S": (short_w, 0)}
         sizes = [char_to_w[pattern[i % len(pattern)]] for i in range(config.n_layer)]
         sizes[-1] = (long_w, 0)  # final layer always full context
@@ -454,7 +454,7 @@ class GPT(nn.Module):
         return F.cross_entropy(self._cap_logits(h), t, ignore_index=-1, reduction='sum')
 
     def _loss_or_logits(self, x, targets, loss_reduction):
-        # nanotb compat (6): 4,096-token slices avoid materializing [32768, 128256] fp32 logits (16.8 GiB) in 80 GB HBM
+        # FlashSWE compat (6): 4,096-token slices avoid materializing [32768, 128256] fp32 logits (16.8 GiB) in 80 GB HBM
         if targets is None:
             return self._cap_logits(x)
         xf, tf = x.view(-1, x.size(-1)), targets.view(-1)
@@ -480,7 +480,7 @@ class GPT(nn.Module):
                 x = x + self.skip_weights[i - self.encoder_layers] * encoder_outputs[j]
             x = self.resid_lambdas[i] * x + self.x0_lambdas[i] * x0
             ve = self.ve_projs[str(i)](x0) if str(i) in self.ve_projs else None
-            if use_ckpt:  # nanotb compat (6): checkpoint all blocks for 30L/42L x 32K in 80 GB HBM
+            if use_ckpt:  # FlashSWE compat (6): checkpoint all blocks for 30L/42L x 32K in 80 GB HBM
                 x = checkpoint(self.transformer.h[i], x, ve, cos_sin, self.window_sizes[i], use_reentrant=False)
             else:
                 x = self.transformer.h[i](x, ve, cos_sin, self.window_sizes[i])
@@ -498,7 +498,7 @@ class GPT(nn.Module):
         for i in range(self.encoder_layers):
             x = self.resid_lambdas[i] * x + self.x0_lambdas[i] * x0
             ve = self.ve_projs[str(i)](x0) if str(i) in self.ve_projs else None
-            if use_ckpt:  # nanotb compat (6): checkpoint all blocks at 32K
+            if use_ckpt:  # FlashSWE compat (6): checkpoint all blocks at 32K
                 x = checkpoint(self.transformer.h[i], x, ve, cos_sin, self.window_sizes[i], use_reentrant=False)
             else:
                 x = self.transformer.h[i](x, ve, cos_sin, self.window_sizes[i])
@@ -706,11 +706,11 @@ class DistMuonAdamW(torch.optim.Optimizer):
 # Dataloader: BOS-aligned best-fit packing
 # =============================================================================
 
-TRAIN_TOKENS = 100_000_000  # nanotb (1): slowrun 100M-token training budget
-VAL_TOKENS = 10_000_000     # nanotb (1): prepare_data.py 10M-token validation budget
+TRAIN_TOKENS = 100_000_000  # FlashSWE (1): slowrun 100M-token training budget
+VAL_TOKENS = 10_000_000     # FlashSWE (1): prepare_data.py 10M-token validation budget
 
-def _nanotb_sequences(split_dir, sequence_size):
-    """nanotb (1), (8): build prepare_data.py sequences from <data>/<split>/tokens.bin without writing new files."""
+def _flashswe_sequences(split_dir, sequence_size):
+    """FlashSWE (1), (8): build prepare_data.py sequences from <data>/<split>/tokens.bin without writing new files."""
     data, split = os.path.dirname(os.path.abspath(split_dir)), os.path.basename(os.path.abspath(split_dir))
     toks = NC.load_tokens(data, split)
     if split == "train":
@@ -723,16 +723,16 @@ def _nanotb_sequences(split_dir, sequence_size):
     n = len(stream) // sequence_size
     seqs = stream[:n * sequence_size].reshape(n, sequence_size).copy()
     np.random.RandomState(shuffle_seed).shuffle(seqs)
-    print0(f"nanotb data {split}: {len(stream):,} tokens -> {n:,} sequences of {sequence_size}")
+    print0(f"FlashSWE data {split}: {len(stream):,} tokens -> {n:,} sequences of {sequence_size}")
     return torch.from_numpy(seqs).long()
 
 class DataLoader:
     """Pre-tokenized chunk dataloader. Yields (inputs, targets, epoch) forever."""
 
     def __init__(self, filepath, B, T, device="cuda"):
-        if os.path.isdir(filepath):  # nanotb (1): build sequences from nanotb split directory
+        if os.path.isdir(filepath):  # FlashSWE (1): build sequences from FlashSWE split directory
             sequence_size = T + 1
-            all_seqs = _nanotb_sequences(filepath, sequence_size)
+            all_seqs = _flashswe_sequences(filepath, sequence_size)
         else:
             data = torch.load(filepath, weights_only=True)
             chunks = data['chunks']
@@ -772,7 +772,7 @@ class DataLoader:
         perm = torch.randperm(self.num_steps, generator=g)
         self.rank_data = self.rank_data[perm]
 
-    def advance_to_epoch(self, target_epoch):  # nanotb time-aware schedule: map per-epoch reshuffle onto clock progress p
+    def advance_to_epoch(self, target_epoch):  # FlashSWE time-aware schedule: map per-epoch reshuffle onto clock progress p
         while self.epoch < target_epoch:
             self.pos = 0
             self.epoch += 1
@@ -790,7 +790,7 @@ class DataLoader:
         return batch[:, :-1].contiguous(), batch[:, 1:].contiguous(), self.epoch
 
 def _marin_token_bytes(tok_path):
-    """nanotb (2): UTF-8 byte length of each Marin token (BOS/EOS count 0 bytes, matching GPT-2 EOT)."""
+    """FlashSWE (2): UTF-8 byte length of each Marin token (BOS/EOS count 0 bytes, matching GPT-2 EOT)."""
     from tokenizers import Tokenizer
     bs = list(range(ord("!"), ord("~") + 1)) + list(range(ord("¡"), ord("¬") + 1)) + list(range(ord("®"), ord("ÿ") + 1))
     cs = bs[:]
@@ -853,7 +853,7 @@ def evaluate_bpb(model, batches, steps, token_bytes):
 # Compute init
 ddp, ddp_rank, ddp_local_rank, ddp_world_size = get_dist_info()
 master_process = ddp_rank == 0
-torch.manual_seed(42 + args.seed)  # nanotb (1): --seed 0 preserves the record's seed 42
+torch.manual_seed(42 + args.seed)  # FlashSWE (1): --seed 0 preserves the record's seed 42
 
 if ddp and torch.cuda.is_available():
     device = torch.device("cuda", ddp_local_rank)
@@ -863,7 +863,7 @@ if ddp and torch.cuda.is_available():
     dist.barrier()
 else:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-clock.init(args.out)  # nanotb (3): initialize training clock after process group setup
+clock.init(args.out)  # FlashSWE (3): initialize training clock after process group setup
 
 device_type = device.type
 autocast_ctx = torch.amp.autocast(device_type=device_type, dtype=torch.bfloat16) if device_type == "cuda" else nullcontext()
@@ -905,7 +905,7 @@ print0(f"  num_epochs={args.num_epochs}, patience={args.patience}")
 print0(f"  dropout={args.dropout}")
 print0(f"-----------------------")
 
-# nanotb (2): Marin tokenizer (vocab 128256) and token byte lengths for validation BPB
+# FlashSWE (2): Marin tokenizer (vocab 128256) and token byte lengths for validation BPB
 vocab_size = NC.VOCAB
 print0(f"Vocab size: {vocab_size:,}")
 token_bytes_list = _marin_token_bytes(NC.data_tokenizer(args.data))
@@ -929,15 +929,15 @@ print0(f"FLOPs per token: {num_flops_per_token:e}")
 
 # Compile
 orig_model = model
-for _blk in orig_model.transformer.h:  # nanotb compat: per-block compile keeps outer checkpoint eager so FA3/MLP activations free per layer
+for _blk in orig_model.transformer.h:  # FlashSWE compat: per-block compile keeps outer checkpoint eager so FA3/MLP activations free per layer
     _blk.compile(dynamic=False)
 
 # Optimizer
 optimizer = model.setup_optimizer()
 
 # Dataloaders
-_train_path = args.input_bin if args.input_bin else os.path.join(args.data, "train")  # nanotb (1): read <data>/train
-_val_path = args.input_val_bin if args.input_val_bin else os.path.join(args.data, "dev")  # nanotb (1): validate on <data>/dev
+_train_path = args.input_bin if args.input_bin else os.path.join(args.data, "train")  # FlashSWE (1): read <data>/train
+_val_path = args.input_val_bin if args.input_val_bin else os.path.join(args.data, "dev")  # FlashSWE (1): validate on <data>/dev
 train_loader = DataLoader(_train_path, args.device_batch_size, MAX_SEQ_LEN, device=device)
 build_val_loader = lambda: DataLoader(_val_path, args.device_batch_size, MAX_SEQ_LEN, device=device)
 TOKENS_PER_EPOCH = train_loader.total_tokens
@@ -953,7 +953,7 @@ print0(f"Training for {args.num_epochs} epoch(s) (~{num_iterations} steps estima
 print0(f"Eval set: {EVAL_TOKENS:,} tokens")
 
 # Schedulers
-_clock_budget = clock.budget_seconds()  # nanotb time-aware schedule: p = max(step / num_iterations, clock.total() / budget)
+_clock_budget = clock.budget_seconds()  # FlashSWE time-aware schedule: p = max(step / num_iterations, clock.total() / budget)
 _sync_clock_total = None
 
 def _clock_progress(it):
@@ -1003,7 +1003,7 @@ if checkpoint_avg_count > 0:
 # Initial val evaluation
 val_bpb = float("inf")
 val_loss = float("inf")
-_run_in_train_val = (args.patience >= 0) or bool(args.save_result)  # nanotb compat: skip redundant unclocked dev evals when patience=-1
+_run_in_train_val = (args.patience >= 0) or bool(args.save_result)  # FlashSWE compat: skip redundant unclocked dev evals when patience=-1
 if _run_in_train_val:
     model.eval()
     val_loader = build_val_loader()
@@ -1014,14 +1014,14 @@ if _run_in_train_val:
     min_val_bpb = val_bpb
     min_val_loss = val_loss
 model.train()
-_train_curve = []  # nanotb (9): per-step (step, train_seconds, loss_tensor) recorded on GPU
+_train_curve = []  # FlashSWE (9): per-step (step, train_seconds, loss_tensor) recorded on GPU
 
 while current_epoch <= args.num_epochs:
-    _sched_epoch = min(args.num_epochs, int(_clock_progress(step) * args.num_epochs) + 1)  # nanotb time-aware schedule
+    _sched_epoch = min(args.num_epochs, int(_clock_progress(step) * args.num_epochs) + 1)  # FlashSWE time-aware schedule
     if not dupe_active and _sched_epoch >= args.dupe_start_epoch:
         print0(f"\n=== Enabling dupe-layers at epoch {_sched_epoch} ===")
         orig_model.set_dupe_layers(args.dupe_layers_start, args.dupe_layers_end, args.dupe_loops)
-        model = orig_model  # nanotb compat: blocks compiled in-place
+        model = orig_model  # FlashSWE compat: blocks compiled in-place
         # model = orig_model # replace compile with this line for eager mode
         dupe_active = True
         timing_start_step = step + 4  # skip dupe recompile + 3 warmup steps
@@ -1030,8 +1030,8 @@ while current_epoch <= args.num_epochs:
     # Training step
     synchronize()
     t0 = time.time()
-    clock.start()  # nanotb (3): start clocked step
-    if _sched_epoch > train_loader.epoch:  # nanotb time-aware schedule: per-epoch reshuffle at p = e/E
+    clock.start()  # FlashSWE (3): start clocked step
+    if _sched_epoch > train_loader.epoch:  # FlashSWE time-aware schedule: per-epoch reshuffle at p = e/E
         train_loader.advance_to_epoch(_sched_epoch)
         x, y, epoch = next(train_loader)
     _micro_losses = []
@@ -1055,7 +1055,7 @@ while current_epoch <= args.num_epochs:
     step += 1
 
     # EMA update (every 10 steps to minimize CPU copy overhead; inside clocked step)
-    if ema_decays and _clock_progress(step - 1) >= args.ema_start_frac and (not ema_initialized or step % 10 == 0):  # nanotb time-aware schedule
+    if ema_decays and _clock_progress(step - 1) >= args.ema_start_frac and (not ema_initialized or step % 10 == 0):  # FlashSWE time-aware schedule
         if not ema_initialized:
             print0(f"Initializing {len(ema_decays)} EMA tracker(s) at step {step}")
             ema_trackers = [EMATracker(orig_model, d) for d in ema_decays]
@@ -1066,8 +1066,8 @@ while current_epoch <= args.num_epochs:
     train_loss_f = train_loss.item()
     synchronize()
     dt = time.time() - t0
-    go = clock.stop()  # nanotb (3): stop clocked step
-    if ddp:  # nanotb time-aware schedule: synchronize rank-0 clock total across ranks
+    go = clock.stop()  # FlashSWE (3): stop clocked step
+    if ddp:  # FlashSWE time-aware schedule: synchronize rank-0 clock total across ranks
         _t_sync = torch.tensor([clock.total()], dtype=torch.float64, device=device)
         dist.broadcast(_t_sync, src=0)
         _sync_clock_total = float(_t_sync.item())
@@ -1090,7 +1090,7 @@ while current_epoch <= args.num_epochs:
     print0(f"step {step:05d} ({pct:.2f}%) | loss: {debiased:.6f} | dt: {dt*1000:.2f}ms | tok/sec: {tok_per_sec:,} | bf16_mfu: {mfu:.2f}%{dupe_str}{eta_str}")
     wandb_run.log({"step": step, "train/loss": debiased, "train/mfu": mfu})
 
-    # nanotb time-aware schedule: map epoch boundaries onto effective progress p in [e/E, (e+1)/E)
+    # FlashSWE time-aware schedule: map epoch boundaries onto effective progress p in [e/E, (e+1)/E)
     _p_after = _clock_progress(step)
     if not go or step >= num_iterations:
         epoch = args.num_epochs + 1
@@ -1117,7 +1117,7 @@ while current_epoch <= args.num_epochs:
                     print0(f"Early stopping: no improvement for {args.patience} epoch(s)")
                     break
         # Save checkpoint for late averaging
-        if checkpoint_avg_count > 0 and _clock_progress(step) >= args.ema_start_frac:  # nanotb time-aware schedule
+        if checkpoint_avg_count > 0 and _clock_progress(step) >= args.ema_start_frac:  # FlashSWE time-aware schedule
             ckpt = {name: p.data.float().cpu().clone() for name, p in orig_model.named_parameters()}
             late_checkpoints.append(ckpt)
             if len(late_checkpoints) > checkpoint_avg_count:
@@ -1135,8 +1135,8 @@ while current_epoch <= args.num_epochs:
     if step == 1:
         gc.collect(); gc.freeze(); gc.disable()
 
-    if not go:  # nanotb (3): stop when the 1-hour (3600 s) track budget is spent
-        print0(f"nanotb clock: budget spent after step {step} (epoch {current_epoch}/{args.num_epochs})")
+    if not go:  # FlashSWE (3): stop when the 1-hour (3600 s) track budget is spent
+        print0(f"FlashSWE clock: budget spent after step {step} (epoch {current_epoch}/{args.num_epochs})")
         break
 
 # =============================================================================
@@ -1155,7 +1155,7 @@ for i, ema in enumerate(ema_trackers if _run_in_train_val else []):
     for name, p in orig_model.named_parameters():
         blended = alpha * final_weights[name] + (1 - alpha) * ema.shadow[name].to(final_weights[name].device, dtype=final_weights[name].dtype)
         p.data.copy_(blended.to(p.device, dtype=p.dtype))
-    blend_model = orig_model  # nanotb compat: blocks compiled in-place
+    blend_model = orig_model  # FlashSWE compat: blocks compiled in-place
     blend_model.eval()
     val_loader = build_val_loader()
     with autocast_ctx:
@@ -1172,7 +1172,7 @@ if _run_in_train_val and len(late_checkpoints) >= 2:
     print0(f"\n--- Evaluating checkpoint average ({len(late_checkpoints)} checkpoints) ---")
     avg_sd = average_checkpoints(late_checkpoints)
     load_state_dict_into_model(orig_model, avg_sd)
-    avg_model = orig_model  # nanotb compat: blocks compiled in-place
+    avg_model = orig_model  # FlashSWE compat: blocks compiled in-place
     avg_model.eval()
     val_loader = build_val_loader()
     with autocast_ctx:
@@ -1184,7 +1184,7 @@ if _run_in_train_val and len(late_checkpoints) >= 2:
         print0(f"  ** New best! (from checkpoint averaging)")
     load_state_dict_into_model(orig_model, final_weights)
 
-# nanotb (4): deterministically apply the recipe's EMA blend (or checkpoint average when enabled) without dev selection
+# FlashSWE (4): deterministically apply the recipe's EMA blend (or checkpoint average when enabled) without dev selection
 if len(late_checkpoints) >= 2:
     load_state_dict_into_model(orig_model, average_checkpoints(late_checkpoints))
 elif ema_trackers:
@@ -1221,7 +1221,7 @@ if args.save_result and master_process:
 total_wall_time = time.time() - _script_start
 print0(f"Total wall time: {total_wall_time:.2f}s ({total_wall_time/60:.2f}m)")
 
-if master_process:  # nanotb (4), (9): save final weights and per-step train_curve.jsonl to --out
+if master_process:  # FlashSWE (4), (9): save final weights and per-step train_curve.jsonl to --out
     _dupe = list(orig_model._dupe_layers) if orig_model._dupe_layers is not None else None
     NC.save_ckpt(args.out, NC.strip_prefix(orig_model.state_dict()),
                  dict(gpt_config=asdict(config), dupe_layers=_dupe, dupe_loops=orig_model._dupe_loops,

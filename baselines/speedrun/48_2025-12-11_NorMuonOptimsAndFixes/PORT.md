@@ -1,4 +1,4 @@
-# Speedrun #48: 2025-12-11_NorMuonOptimsAndFixes (2.170 min), nanotb port (32K lock)
+# Speedrun #48: 2025-12-11_NorMuonOptimsAndFixes (2.170 min), FlashSWE port (32K lock)
 
 - Record: Speed up Muon, additional pre-multiply lambda, reshape matrices, update lr, update NorMuon axis (`2025-12-11_NorMuonOptimsAndFixes`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #48 (2.170 minutes)
@@ -31,8 +31,8 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader (`_nanotb_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
-   via `nanotb_common` (`uint32` memmap, `BOS_ID = 128000`, BOS-aligned `<= 32,768` chunk batching via `NC.load_chunk_offsets` when `align_to_bos=True`, contiguous slicing when `align_to_bos=False`). Adds `--data`, `--out`, `--seed` CLI arguments (`--seed 0`
+1. Data loader (`_flashswe_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
+   via `flashswe_common` (`uint32` memmap, `BOS_ID = 128000`, BOS-aligned `<= 32,768` chunk batching via `NC.load_chunk_offsets` when `align_to_bos=True`, contiguous slicing when `align_to_bos=False`). Adds `--data`, `--out`, `--seed` CLI arguments (`--seed 0`
    keeps the record's unseeded run; non-zero seeds `torch.manual_seed`). Validation stays (every 250 steps and final step
    on `dev/tokens.bin`, outside the clock; warmup validation runs 4 steps to compile eval).
 2. Vocab size: `vocab_size = 128256` (`NC.VOCAB`, already a multiple of 128) in place of `50257` (padded to `50304`).
@@ -50,7 +50,7 @@
      `kernels >= 0.19` with the offline HF cache for `torch 2.10.0+cu128` (and avoids initializing CUDA device 0 on
      non-zero ranks before `set_device`).
    - Binds the startup dummy `.backward()` tensor to `LOCAL_RANK` instead of rank 0.
-7. Wrap-around: `_nanotb_data_generator` wraps chunk index `idx` (train) / token offset `pos` (eval) to 0 at epoch end (not reached in 2,160 steps: 761.8M < 2.07B
+7. Wrap-around: `_flashswe_data_generator` wraps chunk index `idx` (train) / token offset `pos` (eval) to 0 at epoch end (not reached in 2,160 steps: 761.8M < 2.07B
    train tokens).
 8. 32K lock:
    - `train_max_seq_len` = 32,768 (was `128 * 16 = 2,048`).
@@ -61,7 +61,7 @@
      (`head_dim // 4`) and immediately applies `self.apply(3, 256)` once (from `3 * 128 = 384` to `256 * 128 = 32,768`,
      giving `attn_scale = 0.18898`). `GPT.max_seq_len` is `65,536` so the RoPE buffer covers 2-sequence per-GPU batches
      in stage 2.
-   - Data chunking and BOS-aligned packing: sessions longer than 32,768 tokens (via `offsets.npy`) are split into consecutive chunks of at most 32,768 tokens via `NC.load_chunk_offsets` (BOS 128000 only at session starts). When `align_to_bos=True`, `_nanotb_data_generator` follows the recipe's `BOSFinder.next_batch` logic verbatim over those chunks: every sequence starts at a chunk start, `cu_seqlens` marks every chunk boundary (`<= 32,768`), and `idx` advances unconditionally on every loop iteration (matching `BOSFinder`'s exact `(start, end)` token ranges on the chunk stream, including `+1` target lookahead and rank-tail truncation).
+   - Data chunking and BOS-aligned packing: sessions longer than 32,768 tokens (via `offsets.npy`) are split into consecutive chunks of at most 32,768 tokens via `NC.load_chunk_offsets` (BOS 128000 only at session starts). When `align_to_bos=True`, `_flashswe_data_generator` follows the recipe's `BOSFinder.next_batch` logic verbatim over those chunks: every sequence starts at a chunk start, `cu_seqlens` marks every chunk boundary (`<= 32,768`), and `idx` advances unconditionally on every loop iteration (matching `BOSFinder`'s exact `(start, end)` token ranges on the chunk stream, including `+1` target lookahead and rank-tail truncation).
    - Tokens per optimizer step: the original `train_bs_schedule` is `(8*2048*8, 16*2048*8, 24*2048*8) = (131,072,
      262,144, 393,216)` (`0.5, 1.0, 1.5 x 32,768` per GPU) with extension `393,216` (`1.5 x 32,768` per GPU). Rounded to
      whole 32,768-token sequences per GPU, at least 1 per GPU (`(1, 1, 2)` sequences/GPU), `train_bs_schedule` becomes
@@ -71,7 +71,7 @@
      same 10,485,760 val tokens, avoiding a 67 GiB bf16 logit allocation per GPU).
    - Scoring: `model.py` sets `context = 32768`.
 9. Training-loss log: records each step's detached training loss tensor on GPU (divided by the local token count to get
-   nats/token, since `GPT.forward` uses `reduction="sum"` in training) and the nanotb `clock.total()` right after
+   nats/token, since `GPT.forward` uses `reduction="sum"` in training) and the FlashSWE `clock.total()` right after
    `clock.stop()`; after the clocked loop ends, averages across all ranks (`dist.all_reduce(..., ReduceOp.AVG)`) and
    writes `<out>/train_curve.jsonl` on rank 0 via `NC.log_train_point`.
 

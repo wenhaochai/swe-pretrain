@@ -1,4 +1,4 @@
-# Speedrun #22: 2025-05-24_FasterReduce (Faster gradient all-reduce, 2.990 min), nanotb port (32K context lock)
+# Speedrun #22: 2025-05-24_FasterReduce (Faster gradient all-reduce, 2.990 min), FlashSWE port (32K context lock)
 
 - Record: Faster gradient all-reduce (`2025-05-24_FasterReduce`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #22 (2.990 minutes)
@@ -28,7 +28,7 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `_load_data_shard` accepts a nanotb split dir (`Path.is_dir()`) and memory-maps its `tokens.bin`
+1. Data loader. `_load_data_shard` accepts a FlashSWE split dir (`Path.is_dir()`) and memory-maps its `tokens.bin`
    (uint32 Marin ids); `distributed_data_generator` accepts a directory path directly and converts numpy uint32 slices
    via int64 to `torch.int32`/`torch.int64` on CUDA. Batching is the recipe's own (contiguous tokens per rank, no BOS
    alignment). Document boundaries in `create_blockmasks` use `input_seq == NC.BOS` (128000) in place of `50256`.
@@ -37,7 +37,7 @@
 2. Vocab 128256 (`NC.VOCAB`) in place of `50257` (`next_multiple_of_n(128256, n=128) = 128256` for `lm_head`; 128256 is
    already a multiple of 128 and 16 for `torch._scaled_mm`; each bf16 embedding table is 187.9 MiB > 64 MiB and stays
    in its own bf16 gradient bucket).
-3. nanotb clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
+3. FlashSWE clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
    `TRAINING SECTION`. The 10 compile warmup steps before `t0` stay outside the clock and restore `initial_state`
    before training begins, as in the record. If the budget is spent early, `train_steps = step + 1` triggers final
    validation and save on the next pass.

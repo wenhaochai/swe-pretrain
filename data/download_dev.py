@@ -2,7 +2,7 @@
 """Download raw nvidia/Open-SWE-Traces v1.1 Flash parquet files, the default tokenizer, and the FA3 kernel cache.
 
 Usage:
-    python data/download_dev.py --raw-dir ./raw_data --tokenizer-dir ./nanotb_data/tokenizer
+    python data/download_dev.py --raw-dir ./raw_data --tokenizer-dir ./flashswe_data/tokenizer
     python data/download_dev.py --kernels-only
 """
 import argparse
@@ -23,7 +23,7 @@ def prefetch_fa3_kernel():
     except ImportError as exc:
         sys.exit(
             f"ERROR: Cannot prefetch {FA3_REPO} (version={FA3_VERSION}): {exc}.\n"
-            "nanotb.judge runs with HF_HUB_OFFLINE=1 and requires the FlashAttention-3 kernel in your local HF cache.\n"
+            "flashswe.judge runs with HF_HUB_OFFLINE=1 and requires the FlashAttention-3 kernel in your local HF cache.\n"
             "Install CUDA-enabled `torch` and `kernels` in your GPU training environment and run:\n"
             "  python data/download_dev.py --kernels-only\n"
             "(Or pass --no-prefetch-kernels if downloading dataset files on a separate non-CUDA host.)"
@@ -32,8 +32,8 @@ def prefetch_fa3_kernel():
         sys.exit(
             f"ERROR: Cannot prefetch {FA3_REPO} (version={FA3_VERSION}): PyTorch was not built with CUDA "
             "(torch.version.cuda is None).\n"
-            "nanotb.judge runs with HF_HUB_OFFLINE=1 and requires the FlashAttention-3 kernel in your local HF cache.\n"
-            "Run kernel prefetch inside your CUDA Python environment (sharing HF_HOME) before launching nanotb.judge:\n"
+            "flashswe.judge runs with HF_HUB_OFFLINE=1 and requires the FlashAttention-3 kernel in your local HF cache.\n"
+            "Run kernel prefetch inside your CUDA Python environment (sharing HF_HOME) before launching flashswe.judge:\n"
             "  python data/download_dev.py --kernels-only\n"
             "(Or pass --no-prefetch-kernels if downloading dataset files on a separate non-CUDA host.)"
         )

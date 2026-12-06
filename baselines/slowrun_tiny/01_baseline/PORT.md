@@ -1,4 +1,4 @@
-# Slowrun tiny #1: baseline (300M transformer, weight decay 0.8, dropout 0.1; val loss 3.428, 13.7 min), nanotb port (32K context lock)
+# Slowrun tiny #1: baseline (300M transformer, weight decay 0.8, dropout 0.1; val loss 3.428, 13.7 min), FlashSWE port (32K context lock)
 
 - Record: Baseline: 300M transformer, weight decay 0.8, dropout 0.1
 - Track and number: NanoGPT Slowrun Tiny Track (15 min), #01 (val loss 3.428, 13.7 mins)
@@ -24,7 +24,7 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader (`_nanotb_sequences`, `DataLoader`). Accepts a nanotb split dir and builds `prepare_data.py`'s sequences
+1. Data loader (`_flashswe_sequences`, `DataLoader`). Accepts a FlashSWE split dir and builds `prepare_data.py`'s sequences
    in memory from `tokens.bin` + `offsets.npy`: `train` concatenates whole sessions in
    `np.random.default_rng(0).permutation(N)` order up to 100,000,000 tokens (`NC.slowrun_subset`: 2,297 sessions,
    99,967,098 tokens; each session starts with BOS 128000 and ends with EOS 128001); `dev` takes the first 10,000,000
@@ -35,7 +35,7 @@
    `128256 % 8 == 0` for `DistMuonAdamW` ZeRO-2 sharding). `token_bytes` (used only for validation BPB logging) is
    computed from `tokenizer.json` via `_marin_token_bytes` (BOS 128000 and EOS 128001 count 0 bytes, matching EOT).
    `import tiktoken` is removed.
-3. nanotb clock: `clock.init(args.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around each
+3. FlashSWE clock: `clock.init(args.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around each
    optimizer step; breaks out of the training loop when the 900 s budget (= Tiny Track 15-minute cap) is spent.
 4. Saving: after training, rank 0 writes `<out>/{model.pt, config.json, tokenizer.json}` via `NC.save_ckpt`.
 5. `model.py`: standalone scoring interface (`load(ckpt_dir, device) -> NC.Model`, `context = 32768`) copying the

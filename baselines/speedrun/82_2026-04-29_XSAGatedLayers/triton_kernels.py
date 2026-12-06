@@ -660,7 +660,7 @@ def transpose_add(src: torch.Tensor, dst: torch.Tensor):
 
 
 CE_KERNEL_BLOCK_SIZE = 256
-CE_KERNEL_VOCAB_SIZE = 128256  # nanotb port (2): Marin vocab 128256 (already a multiple of 128)
+CE_KERNEL_VOCAB_SIZE = 128256  # FlashSWE port (2): Marin vocab 128256 (already a multiple of 128)
 
 CE_KERNEL_DECLS = f"""
 constexpr int VOCAB_SIZE = {CE_KERNEL_VOCAB_SIZE};
@@ -709,7 +709,7 @@ __device__ float sigmoid(float x) {
   return 0.5f + __tanhf(x * 0.5f) * 0.5f;
 }
 
-// nanotb port (6): H100 blocks allow <= 227 KB shared memory; 128256 * 2 B = 250.5 KB exceeds that limit,
+// FlashSWE port (6): H100 blocks allow <= 227 KB shared memory; 128256 * 2 B = 250.5 KB exceeds that limit,
 // so recompute the bf16 sigmoid value from the logit row with the exact same expression when CE_SMEM is false.
 constexpr bool CE_SMEM = VOCAB_SIZE * 2 <= 227 * 1024;
 __device__ __forceinline__ __nv_bfloat16 ce_sig_at(const __nv_bfloat16* row, int64_t j, float inv_C, float B_div_C) {
@@ -748,7 +748,7 @@ __global__ void ce_fwd_bwd_kernel(
 
   static_assert(VEC_WIDTH == 8);
 
-  const __nv_bfloat16 *block_logit_ptr = logits + (int64_t)VOCAB_SIZE * blockIdx.x;  // nanotb port (6): 64-bit row offset
+  const __nv_bfloat16 *block_logit_ptr = logits + (int64_t)VOCAB_SIZE * blockIdx.x;  // FlashSWE port (6): 64-bit row offset
 
   float inv_C = 1 / C;
   float B_div_C = B * inv_C;
@@ -994,7 +994,7 @@ class FusedSoftcappedCrossEntropy(torch.autograd.Function):
         ce_fwd_bwd(logits, targets, mtp_weights, losses, grad_input,
              n_rows, n_predict, A, B, C, grad_s, grad_scale)
 
-        # nanotb port (6): drop unused 16.8 GB `logits` from saved_tensors (ce_fwd_bwd already wrote grad_input)
+        # FlashSWE port (6): drop unused 16.8 GB `logits` from saved_tensors (ce_fwd_bwd already wrote grad_input)
         ctx.save_for_backward(x_f8, w_f8, grad_input)
         ctx.params = (A, B, C, x_s, w_s, grad_s)
         return losses

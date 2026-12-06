@@ -2,13 +2,13 @@
 
 Single-component ablation adding asymmetric sigmoid logit soft-capping (`logits = 23 * sigmoid((raw_logits + 5) / 7.5)`, zero extra parameters) from `modded-nanogpt` to `baselines/qwen3_130m` identically across training (`ChunkedCE` with exact chain-rule backward), in-trainer validation (`evaluate`), and harness scoring (`model.py`).
 
-## Run with the Public `nanotb` Harness
+## Run with the Public FlashSWE Harness
 
 ```bash
-NANOTB_TRAIN_SECONDS=36000 NANOTB_WALL_SECONDS=38000 \
-    python -m nanotb.judge --mode train \
+FLASHSWE_TRAIN_SECONDS=36000 FLASHSWE_WALL_SECONDS=38000 \
+    python -m flashswe.judge --mode train \
     --submission baselines/arch/qwen3_plus_softcap \
-    --data ./nanotb_data --out ./runs/qwen3_plus_softcap
+    --data ./flashswe_data --out ./runs/qwen3_plus_softcap
 ```
 
 ## Architecture Ablation Summary (`4,959` Steps, `16 x 32,768` Tokens/Step, `lr_mult = 1.0`)
@@ -26,4 +26,4 @@ See [`PORT.md`](PORT.md) for upstream sources, authorship, scaling choices, and 
 
 ## License
 
-MIT License, Copyright (c) 2026 nanotb authors; speedrun component adapted from `modded-nanogpt`, MIT License, Copyright (c) 2024 Keller Jordan (record contributors `@classiclarryd`, `@DevenPzak`).
+MIT License, Copyright (c) 2026 FlashSWE authors; speedrun component adapted from `modded-nanogpt`, MIT License, Copyright (c) 2024 Keller Jordan (record contributors `@classiclarryd`, `@DevenPzak`).

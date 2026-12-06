@@ -1,4 +1,4 @@
-# `inkling_2_mini_p1_nope`: Inkling 2 Mini Single-Pass NoPE — nanotb Architecture Ablation Port
+# `inkling_2_mini_p1_nope`: Inkling 2 Mini Single-Pass NoPE — FlashSWE Architecture Ablation Port
 
 ## Sources, Authors, and Licenses
 
@@ -11,10 +11,10 @@
    - Modeling code: <https://github.com/huggingface/transformers> (`src/transformers/models/inkling2_loop/{configuration,modeling,modular}_inkling2_loop.py`) at commit `b62646bbda836d467060b7e3d64028202079b77d` (Copyright 2026 the HuggingFace Team)
    - Technical report: Thinking Machines Lab, *Introducing Inkling 2 Mini* (<https://thinkingmachines.ai/news/inkling-2-mini/>)
    - License: **Apache License 2.0** (full license text in [`../../../LICENSES/Apache-2.0.txt`](../../../LICENSES/Apache-2.0.txt)).
-3. **`nanotb` Reference Trainer (`baselines/qwen3_130m/train.py`) and `baselines/arch/inkling_2_mini_p1`**
-   - License: **MIT License**, Copyright (c) 2026 nanotb authors.
+3. **FlashSWE Reference Trainer (`baselines/qwen3_130m/train.py`) and `baselines/arch/inkling_2_mini_p1`**
+   - License: **MIT License**, Copyright (c) 2026 FlashSWE authors.
 
-## Scaled Configuration and Knockout Changes (`# nanotb:`)
+## Scaled Configuration and Knockout Changes (`# FlashSWE:`)
 
 1. **Single-component NoPE knockout vs `inkling_2_mini_p1`**:
    - Removes `Inkling2LoopRelativePositionBias` (`rel_linear = Linear(512, 96)`, `rel_scale = [96]`, and `rel_proj = Linear(16, 1024)`, totaling `65,632` parameters per layer / `787,584` across 12 layers) from all 12 layers, with no RoPE or learned positional embedding added in its place.
@@ -25,10 +25,10 @@
 
 ## Upstream License Notices
 
-### NextTransformer / nanotb (MIT License)
+### NextTransformer / FlashSWE (MIT License)
 
 Copyright (c) 2026 NextTransformer contributors
-Copyright (c) 2026 nanotb authors
+Copyright (c) 2026 FlashSWE authors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 

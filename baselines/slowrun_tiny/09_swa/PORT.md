@@ -1,4 +1,4 @@
-# Slowrun tiny #9: Add Stochastic Weight Averaging (SWA) (val loss 3.345, 14.6 min), nanotb port (32K context lock)
+# Slowrun tiny #9: Add Stochastic Weight Averaging (SWA) (val loss 3.345, 14.6 min), FlashSWE port (32K context lock)
 
 - Record: Add Stochastic Weight Averaging (SWA)
 - Track and number: NanoGPT Slowrun Tiny Track (15 min), #09 (val loss 3.345, 14.6 mins)
@@ -15,9 +15,9 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `DataLoader` builds `prepare_data.py`'s sequences in memory from `<data>/{train,dev}/tokens.bin` (`uint32`) and `offsets.npy` (`_nanotb_sequences`): train selects whole sessions in `np.random.default_rng(0).permutation(N)` order up to 100,000,000 tokens (`NC.slowrun_subset`: 2,297 sessions, 99,967,098 tokens), splits sessions > 32,768 into consecutive chunks (`NC.chunk_offsets`), cuts into consecutive 32,769-token sequences, and shuffles with `RandomState(43)`; validation takes the first 10,000,000 tokens of `dev/tokens.bin`, cuts into 32,769-token sequences, and shuffles with `RandomState(42)`. `--data/--out/--seed` are added; seed is `42 + --seed` (`--seed 0` = 42).
+1. Data loader. `DataLoader` builds `prepare_data.py`'s sequences in memory from `<data>/{train,dev}/tokens.bin` (`uint32`) and `offsets.npy` (`_flashswe_sequences`): train selects whole sessions in `np.random.default_rng(0).permutation(N)` order up to 100,000,000 tokens (`NC.slowrun_subset`: 2,297 sessions, 99,967,098 tokens), splits sessions > 32,768 into consecutive chunks (`NC.chunk_offsets`), cuts into consecutive 32,769-token sequences, and shuffles with `RandomState(43)`; validation takes the first 10,000,000 tokens of `dev/tokens.bin`, cuts into 32,769-token sequences, and shuffles with `RandomState(42)`. `--data/--out/--seed` are added; seed is `42 + --seed` (`--seed 0` = 42).
 2. Vocab 128,256 (`NC.VOCAB`) in place of tiktoken GPT-2's 50,257 (already a multiple of 64). `token_bytes` (validation BPB only) comes from the Marin ByteLevel BPE tokenizer (`_marin_token_bytes`; BOS 128000 and EOS 128001 count 0 bytes, as EOT did). `import tiktoken` is removed.
-3. nanotb clock: `clock.init(args.out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step (including EMA update). Training stops when the 900 s budget (= the tiny track's 15-minute cap) is spent.
+3. FlashSWE clock: `clock.init(args.out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step (including EMA update). Training stops when the 900 s budget (= the tiny track's 15-minute cap) is spent.
 4. Saving: after the loop (and the recipe's unconditional EMA / SWA recency-weighted checkpoint merge), rank 0 writes `<out>/{model.pt, config.json, tokenizer.json}` via `NC.save_ckpt` and cleans up temporary `tiny_ckpts/epoch_*.pt` files.
 5. `model.py`: copies the recipe's model classes, uses the recipe's SDPA path for `flash_attn_func` (CPU- and GPU-capable), evaluates `lm_head` + softcap in row chunks via `NC.chunked_logits`, runs under bf16 autocast on CUDA with `wte` in bf16 as in training, and exposes `load(ckpt_dir, device)` with `context = 32768`.
 6. Compat fixes: `_load_fa3()` loads `get_kernel('kernels-community/flash-attn3', version=1).flash_attn_interface` (`kernels 0.19` offline compatibility on `torch 2.10.0+cu128`). `--device-batch-size` default set to `1` (`grad_accum_steps = 2` so `TOTAL_BATCH_SIZE = 524,288` is unchanged; `device_batch_size = 2` at `T = 32,768, V = 128,256` exceeds 80 GiB HBM3).

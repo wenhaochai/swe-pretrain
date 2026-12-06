@@ -1,14 +1,14 @@
 # `gau_pp`: GAU++ (Multi-Head Hybrid GAU + SwiGLU)
 
-6-layer, 512-wide (`22.93M` non-embedding parameters) eager PyTorch port of the multi-head hybrid GAU (`MHGAU`) trunk discovered by the `nanotb` speedrun autoresearch agents: 8 heads of 64 with 2 SiLU gate groups per head, LexMix-V value embeddings from normed token embeddings `x0`, partial RoPE (`32/64` dims, `theta = 1e6`) at in-document positions, learned linear/log key-position recency dims, Holo-PPM complex leaky-state recurrence + AtomBridge on dims `32..63`, sliding-window schedule `(1024, 2048, 4096, 8192, 2048, full)` via FlashAttention-3 varlen, IsoCTW log-RMS gating with diagonal `beta V` bypass, symmetric U-net skips, and a SwiGLU FFN (`mlp_dim = 1,120`) per layer.
+6-layer, 512-wide (`22.93M` non-embedding parameters) eager PyTorch port of the multi-head hybrid GAU (`MHGAU`) trunk discovered by the FlashSWE speedrun autoresearch agents: 8 heads of 64 with 2 SiLU gate groups per head, LexMix-V value embeddings from normed token embeddings `x0`, partial RoPE (`32/64` dims, `theta = 1e6`) at in-document positions, learned linear/log key-position recency dims, Holo-PPM complex leaky-state recurrence + AtomBridge on dims `32..63`, sliding-window schedule `(1024, 2048, 4096, 8192, 2048, full)` via FlashAttention-3 varlen, IsoCTW log-RMS gating with diagonal `beta V` bypass, symmetric U-net skips, and a SwiGLU FFN (`mlp_dim = 1,120`) per layer.
 
-## Run with the Public `nanotb` Harness
+## Run with the Public FlashSWE Harness
 
 ```bash
-NANOTB_TRAIN_SECONDS=36000 NANOTB_WALL_SECONDS=38000 \
-    python -m nanotb.judge --mode train \
+FLASHSWE_TRAIN_SECONDS=36000 FLASHSWE_WALL_SECONDS=38000 \
+    python -m flashswe.judge --mode train \
     --submission baselines/arch/gau_pp \
-    --data ./nanotb_data --out ./runs/gau_pp
+    --data ./flashswe_data --out ./runs/gau_pp
 ```
 
 ## Architecture Ablation Summary (`4,959` Steps, `16 x 32,768` Tokens/Step, `lr_mult = 1.0`)
@@ -26,4 +26,4 @@ See [`PORT.md`](PORT.md) for upstream sources, authorship, scaling choices, and 
 
 ## License
 
-MIT License, Copyright (c) 2026 nanotb authors.
+MIT License, Copyright (c) 2026 FlashSWE authors.

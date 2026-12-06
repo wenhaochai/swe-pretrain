@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #85 port (2026-05-27-MuddGatedAndDC).
+"""FlashSWE scoring interface for the speedrun #85 port (2026-05-27-MuddGatedAndDC).
 
 Plain-PyTorch transcription of the record's eval forward (GPT.forward with self.training == False):
 MUDD skip connections, MUDD gates, gated XSA, layer-10 post-only no-DD DC correction, and sign-trick
@@ -12,7 +12,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 CONTEXT = 32768
 DC_WINDOW = 112
@@ -327,7 +327,7 @@ class GPT(nn.Module):
     def logits_1d(self, input_seq: Tensor, doc_splits: list[int] | None = None) -> Tensor:
         T = input_seq.numel()
         if doc_splits is None:
-            doc_splits = NC.pack_chunk_doc_splits(input_seq)  # nanotb: causal BOS / post-EOS document segmentation
+            doc_splits = NC.pack_chunk_doc_splits(input_seq)  # FlashSWE: causal BOS / post-EOS document segmentation
 
         ws_short, ws_long = self.ws_short, self.ws_long
         bm_sizes = [ws_short, ws_short, ws_short, ws_long, ws_short, ws_short, None, ws_short, ws_short, ws_short, ws_long]

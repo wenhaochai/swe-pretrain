@@ -1,4 +1,4 @@
-"""Qwen3 Transformer model (154.2M total parameters, 22.8M non-embedding) and nanotb scoring entry point.
+"""Qwen3 Transformer model (154.2M total parameters, 22.8M non-embedding) and FlashSWE scoring entry point.
 
 Architecture (Qwen3 = Llama + per-head QK RMSNorm, with hybrid pre/post RMSNorm):
   embed -> 6 x [x + post_attn_norm(attn(input_norm(x))); x + post_mlp_norm(mlp(post_attention_norm(x)))] -> norm -> lm_head
@@ -163,7 +163,7 @@ def doc_boundaries(ids_2d):
 
 
 class _M:
-    """nanotb scoring model wrapper."""
+    """FlashSWE scoring model wrapper."""
 
     def __init__(self, model, tok, device, context):
         self.model, self.tok, self.device = model, tok, device

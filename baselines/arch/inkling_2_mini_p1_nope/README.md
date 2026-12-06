@@ -2,13 +2,13 @@
 
 Positional-encoding knockout (`NoPE`) of `inkling_2_mini_p1` (`loop_num_passes = 1`, 12 physical layers): removes the input-conditioned per-head relative lag bias (`rel_linear`, `rel_scale`, `rel_proj` over `rel_extent = 1,024`, `-787,584` parameters) without substituting RoPE, leaving causal masking, 1,024-token sliding windows, 4-tap causal short convolutions, and full-layer logarithmic query scaling (`> 8,192`) as the only position-sensitive mechanisms.
 
-## Run with the Public `nanotb` Harness
+## Run with the Public FlashSWE Harness
 
 ```bash
-NANOTB_TRAIN_SECONDS=36000 NANOTB_WALL_SECONDS=38000 \
-    python -m nanotb.judge --mode train \
+FLASHSWE_TRAIN_SECONDS=36000 FLASHSWE_WALL_SECONDS=38000 \
+    python -m flashswe.judge --mode train \
     --submission baselines/arch/inkling_2_mini_p1_nope \
-    --data ./nanotb_data --out ./runs/inkling_2_mini_p1_nope
+    --data ./flashswe_data --out ./runs/inkling_2_mini_p1_nope
 ```
 
 ## Architecture Ablation Summary (`4,959` Steps, `16 x 32,768` Tokens/Step, `lr_mult = 1.0`)
@@ -26,4 +26,4 @@ See [`PORT.md`](PORT.md) for upstream sources, authorship, scaling choices, and 
 
 ## License
 
-MIT License (`Copyright (c) 2026 nanotb authors`; `NextTransformer` reference `Copyright (c) 2026 NextTransformer contributors`) and Apache License 2.0 (`thinkingmachines/Inkling-2-Mini`, Thinking Machines Lab, Inc.; `huggingface/transformers` `inkling2_loop`, `Copyright 2026 the HuggingFace Team`; see [`../../../LICENSES/Apache-2.0.txt`](../../../LICENSES/Apache-2.0.txt)).
+MIT License (`Copyright (c) 2026 FlashSWE authors`; `NextTransformer` reference `Copyright (c) 2026 NextTransformer contributors`) and Apache License 2.0 (`thinkingmachines/Inkling-2-Mini`, Thinking Machines Lab, Inc.; `huggingface/transformers` `inkling2_loop`, `Copyright 2026 the HuggingFace Team`; see [`../../../LICENSES/Apache-2.0.txt`](../../../LICENSES/Apache-2.0.txt)).

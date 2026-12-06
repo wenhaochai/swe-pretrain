@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from nanotb.score import assistant_spans, model_output_mask, span_bytes
+from flashswe.score import assistant_spans, model_output_mask, span_bytes
 
 H = "<|start_header_id|>{}<|end_header_id|>\n"
 E = "<|eot_id|>"

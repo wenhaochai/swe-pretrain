@@ -14,8 +14,8 @@
  from torch.nn.attention.flex_attention import BlockMask, flex_attention
 +import argparse
 +import numpy as np
-+from nanotb import clock  # nanotb port change (3): the judge's training clock
-+import nanotb_common as NC  # nanotb port changes (1), (4): nanotb data files, checkpoint saving
++from flashswe import clock  # FlashSWE port change (3): the judge's training clock
++import flashswe_common as NC  # FlashSWE port changes (1), (4): FlashSWE data files, checkpoint saving
  
  # -----------------------------------------------------------------------------
  # Muon optimizer
@@ -33,7 +33,7 @@
          BLOCK_SIZE = 128
          assert idx.ndim == 1
 -        docs = (idx == 50256).cumsum(0)
-+        docs = (idx == NC.BOS).cumsum(0)  # nanotb port change (1): sessions start with BOS 128000
++        docs = (idx == NC.BOS).cumsum(0)  # FlashSWE port change (1): sessions start with BOS 128000
          docs_low = docs.reshape(-1, BLOCK_SIZE)[:, 0].contiguous()
          docs_high = docs.reshape(-1, BLOCK_SIZE)[:, -1].contiguous()
          def document_sliding_window_causal(b, h, q_idx, kv_idx):
@@ -41,7 +41,7 @@
  # Our own simple Distributed Data Loader
  
  def _peek_data_shard(file: Path):
-+    # nanotb port change (1): a nanotb split dir (tokens.bin, uint32 Marin ids, no header) is one shard
++    # FlashSWE port change (1): a FlashSWE split dir (tokens.bin, uint32 Marin ids, no header) is one shard
 +    if file.is_dir():
 +        return len(NC.load_tokens(str(file.parent), file.name))
      # only reads the header, returns header data
@@ -51,7 +51,7 @@
      return int(header[2]) # number of tokens (claimed)
  
  def _load_data_shard(file: Path, ntok: int):
-+    if file.is_dir():  # nanotb port change (1): memory-mapped tokens.bin of the split
++    if file.is_dir():  # FlashSWE port change (1): memory-mapped tokens.bin of the split
 +        return NC.load_tokens(str(file.parent), file.name)
      with file.open("rb") as f:
          tokens = torch.empty(ntok, dtype=torch.uint16, pin_memory=True)
@@ -80,8 +80,8 @@
      # optimization hyperparams
 -    batch_size : int = 8 # batch size, in sequences, across all devices
 -    sequence_length : int = 64*1024 # sequence length, in tokens
-+    batch_size : int = 16 # nanotb 32K lock: 16 x 32768 = 524,288 tokens/step, matching 8 x 65536 (was 8)
-+    sequence_length : int = 32*1024 # nanotb 32K lock (was 64*1024)
++    batch_size : int = 16 # FlashSWE 32K lock: 16 x 32768 = 524,288 tokens/step, matching 8 x 65536 (was 8)
++    sequence_length : int = 32*1024 # FlashSWE 32K lock (was 64*1024)
      num_iterations : int = 1480 # number of iterations to run
      warmup_iters : int = 0
      cooldown_iters : int = 600 # number of iterations of linear warmup/cooldown for triangular or trapezoidal schedule
@@ -89,7 +89,7 @@
      val_tokens : int = 10485760 # how many tokens of validation data? it's important to keep this fixed for consistent comparisons
      save_every : int = 0 # every how many steps to save the checkpoint? 0 for only at the end
  args = Hyperparameters()
-+# nanotb port change (1): the judge passes --data/--out/--seed
++# FlashSWE port change (1): the judge passes --data/--out/--seed
 +_ap = argparse.ArgumentParser()
 +_ap.add_argument("--data", required=True)
 +_ap.add_argument("--out", required=True)
@@ -104,7 +104,7 @@
  torch.cuda.set_device(device)
  print(f"using device: {device}")
  master_process = (ddp_rank == 0) # this process will do logging, checkpointing etc.
-+clock.init(_nt.out)  # nanotb: after init_process_group, so the clock header records the world size
++clock.init(_nt.out)  # FlashSWE: after init_process_group, so the clock header records the world size
  
  # begin logging
  logfile = None
@@ -112,7 +112,7 @@
      run_id = str(uuid.uuid4())
      logdir = 'logs/%s/' % run_id
 -    # os.makedirs(logdir, exist_ok=True)
-+    os.makedirs('logs', exist_ok=True)  # nanotb compat (6): clean submission copy has no logs/ dir
++    os.makedirs('logs', exist_ok=True)  # FlashSWE compat (6): clean submission copy has no logs/ dir
      logfile = 'logs/%s.txt' % run_id
      # create the log file
      with open(logfile, "w") as f:
@@ -129,7 +129,7 @@
  # there are only 50257 unique GPT-2 tokens; we extend to nearest multiple of 128 for efficiency. suggested to me by @Grad62304977.
  # this originates from Karpathy's experiments.
 -num_vocab = 50304
-+num_vocab = NC.VOCAB  # nanotb port change (2): Marin vocab 128256 (already a multiple of 128)
++num_vocab = NC.VOCAB  # FlashSWE port change (2): Marin vocab 128256 (already a multiple of 128)
  model = GPT(GPTConfig(vocab_size=num_vocab, n_layer=12, n_head=6, n_embd=768))
  model = model.cuda().bfloat16()
  for m in model.modules():
@@ -139,10 +139,10 @@
  
 -sliding_window_size = torch.tensor(64, dtype=torch.int32, device="cuda")
 -sw_size_prev = 64
-+sliding_window_size = torch.tensor(args.sequence_length, dtype=torch.int32, device="cuda")  # nanotb 32K lock: fixed 32K window
++sliding_window_size = torch.tensor(args.sequence_length, dtype=torch.int32, device="cuda")  # FlashSWE 32K lock: fixed 32K window
 +sw_size_prev = args.sequence_length
  # Start training loop
-+_train_curve = []  # nanotb training-loss log (9): (step, train_seconds, gpu_loss) per step on rank 0
++_train_curve = []  # FlashSWE training-loss log (9): (step, train_seconds, gpu_loss) per step on rank 0
  training_time_ms = 0
  # start the clock
  torch.cuda.synchronize()
@@ -152,7 +152,7 @@
  
 -    # Set the sliding window size for the current step, in chunks of 64. By @fernbear.bsky.social
 -    sw_size =  64 * int((64 + (1792 - 64) * step / args.num_iterations) // 64)
-+    # nanotb 32K lock (8): sliding window fixed at 32,768 tokens from step 0 (was 64 -> 1792 warmup)
++    # FlashSWE 32K lock (8): sliding window fixed at 32,768 tokens from step 0 (was 64 -> 1792 warmup)
 +    sw_size = args.sequence_length
      if sw_size != sw_size_prev:
          sliding_window_size.copy_(sw_size, non_blocking=True)
@@ -163,7 +163,7 @@
          # save the state of the training process
 -        log = dict(step=step, code=code, model=raw_model.state_dict(), optimizers=[opt.state_dict() for opt in optimizers])
 -        # torch.save(log, 'logs/%s/state_step%06d.pt' % (run_id, step))
-+        # nanotb port change (4): save the final weights to --out
++        # FlashSWE port change (4): save the final weights to --out
 +        NC.save_ckpt(_nt.out, NC.strip_prefix(raw_model.state_dict()),
 +                     dict(gpt_config=dict(vocab_size=num_vocab, n_layer=12, n_head=6, n_embd=768, lm_head_softcap=30),
 +                          steps=clock.steps(), train_seconds=clock.total()), NC.data_tokenizer(_nt.data))
@@ -208,10 +208,10 @@
 +        _train_curve.append((clock.steps(), clock.total(), sum(_micro_losses) / len(_micro_losses)))
      approx_time = training_time_ms + 1000 * (time.perf_counter() - t0)
      print0(f"step:{step+1}/{args.num_iterations} train_time:{approx_time:.0f}ms step_avg:{approx_time/timed_steps:.2f}ms")
-+    if not go:  # nanotb clock budget spent
++    if not go:  # FlashSWE clock budget spent
 +        args.num_iterations = step + 1  # run last_step validation and save on next iteration
 +
-+if master_process and _train_curve:  # nanotb training-loss log (9): write <out>/train_curve.jsonl after clocked loop
++if master_process and _train_curve:  # FlashSWE training-loss log (9): write <out>/train_curve.jsonl after clocked loop
 +    _curve_path = os.path.join(_nt.out, "train_curve.jsonl")
 +    if os.path.exists(_curve_path):
 +        os.remove(_curve_path)

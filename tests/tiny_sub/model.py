@@ -1,4 +1,4 @@
-"""A tiny byte-level causal transformer implementing the nanotb model interface (tests only).
+"""A tiny byte-level causal transformer implementing the FlashSWE model interface (tests only).
 
 load(ckpt_dir, device) reads <ckpt_dir>/tiny.json: {"context": int, "causal": bool, "seed": int, "kind": "transformer" |
 "uniform" | "bigram", "broken_roundtrip": bool}. Weights are random (seeded) unless <ckpt_dir>/tiny.pt exists;

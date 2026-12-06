@@ -1,6 +1,6 @@
-# Building the `nanotb` Public Development Dataset
+# Building the FlashSWE Public Development Dataset
 
-This directory contains the scripts that build the `nanotb` public development splits (`train` and `dev`) from upstream Hugging Face sources.
+This directory contains the scripts that build the FlashSWE public development splits (`train` and `dev`) from upstream Hugging Face sources.
 
 ## Step-by-Step Build
 
@@ -10,7 +10,7 @@ pip install -e .
 # 1. Fetch raw Open-SWE-Traces v1.1 Flash parquet files and the default tokenizer
 python data/download_dev.py \
     --raw-dir ./raw_data \
-    --tokenizer-dir ./nanotb_data/tokenizer
+    --tokenizer-dir ./flashswe_data/tokenizer
 
 # 2. Normalize raw OpenHands parquet rows into structured JSONL records
 python data/convert.py \
@@ -21,8 +21,8 @@ python data/convert.py \
 # 3. Partition by repository, render chat sessions, and tokenize
 python data/build_splits_fast.py \
     --work-dir ./work \
-    --tokenizer ./nanotb_data/tokenizer/tokenizer.json \
-    --out ./nanotb_data \
+    --tokenizer ./flashswe_data/tokenizer/tokenizer.json \
+    --out ./flashswe_data \
     --workers 16
 ```
 
@@ -31,7 +31,7 @@ python data/build_splits_fast.py \
 ## Resulting Directory Layout
 
 ```text
-nanotb_data/
+flashswe_data/
 ├── tokenizer/
 │   ├── tokenizer.json          # 128,256-vocab BPE tokenizer (BOS 128000, EOS 128001)
 │   ├── LICENSE                 # Meta Llama 3 Community License
@@ -44,7 +44,7 @@ nanotb_data/
 │   └── stats.json              # Split summary statistics
 ├── dev/
 │   ├── traces.jsonl.gz         # 495 resolved trajectories (66 disjoint repos, <= 1 per task)
-│   ├── sessions.jsonl.gz       # Rendered text scored by nanotb.score / nanotb.judge
+│   ├── sessions.jsonl.gz       # Rendered text scored by flashswe.score / flashswe.judge
 │   ├── tokens.bin              # uint32 token stream (16,191,950 tokens)
 │   ├── offsets.npy             # int64 [495, 2] [start, end) session spans in tokens.bin
 │   └── stats.json              # Split summary statistics

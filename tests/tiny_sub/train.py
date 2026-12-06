@@ -14,7 +14,7 @@ import torch.distributed as dist
 import torch.nn.functional as F
 
 from model import Tiny, V
-from nanotb import clock
+from flashswe import clock
 
 
 def main():

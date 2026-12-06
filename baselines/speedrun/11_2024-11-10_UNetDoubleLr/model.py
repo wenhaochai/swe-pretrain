@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #11 port (2024-11-10_UNetDoubleLr).
+"""FlashSWE scoring interface for the speedrun #11 port (2024-11-10_UNetDoubleLr).
 The model classes are copied unchanged from orig_train.py (logged in
 records/track_1_short/2024-11-10_UNetDoubleLr/c87bb826-797b-4f37-98c7-d3a5dad2de74.txt);
 logits_full() runs the same U-Net forward on every position (including tanh softcapping at 30).
@@ -9,9 +9,9 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
-CONTEXT = 32768  # nanotb 32K lock
+CONTEXT = 32768  # FlashSWE 32K lock
 
 
 class Rotary(torch.nn.Module):

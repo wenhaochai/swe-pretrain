@@ -1,4 +1,4 @@
-# Speedrun #56: 2025-12-31_GatesToCompiledAdam, nanotb 32K port
+# Speedrun #56: 2025-12-31_GatesToCompiledAdam, FlashSWE 32K port
 
 - Record: Optimize and compile Adam, increase Adam buffer precision, move gates from Muon to Adam parameter banks (`2025-12-31_GatesToCompiledAdam`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #56 (1.894 minutes)
@@ -24,10 +24,10 @@
    - Validation stays every 250 steps and after the final step on `<data>/dev/tokens.bin` (10,485,760 tokens, outside the training clock; trains nothing).
 2. Vocab size `128256` in place of `50257` / `50304` (already a multiple of 128).
    - `GPT(vocab_size=128256)` sizes `lm_head`, `embed`, and the 3 `value_embeds` tables (`128256 * 768` each, divisible by 8 ranks). No other GPT-2-specific tables exist in #56.
-3. nanotb clock (`train.py`).
+3. FlashSWE clock (`train.py`).
    - `clock.init(--out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step in the training section. Compile/kernel warmup (restored to `initial_state`) and validation stay outside the clock.
-4. Saving (`train.py`, `_nanotb_save`).
-   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `nanotb_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt`, `config.json` (architecture, `split_embed`, YaRN state, parameter dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
+4. Saving (`train.py`, `_flashswe_save`).
+   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `flashswe_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt`, `config.json` (architecture, `split_embed`, YaRN state, parameter dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
 5. `model.py` (scoring interface).
    - Plain-PyTorch transcription of `GPT.forward` in eval mode (`self.training == False`), with right-padded per-segment causal SDPA (`NC.doc_causal_sdpa` over `NC.pack_chunk_doc_splits`, isolating `BOS` and post-`EOS` document boundaries while keeping SDPA shape/strides/backend invariant on `causal_check`), out-of-place `k[:, :-1]` partial key shift matching functionalized `torch.compile`, exact `fp32`/`bf16` parameter dtypes, row-chunked `lm_head` + softcap via `NC.chunked_logits`, and `out[0][None]` for batch-1 scoring. `context = 32768`, `bos_id = 128000`.
 6. Compatibility (`train.py`).
@@ -38,7 +38,7 @@
    - `distributed_data_generator` cycles over the split (`itertools.cycle`), though 1,825 steps consume 644.87M of 2.07B train tokens (~0.31 epoch).
 8. 32K context lock (`docs/PORTING_32K.md`).
    - `train_max_seq_len = 32768` (was `2048`); `val_batch_size = 32768 * 8` (1 x 32K sequence/GPU, 40 steps over 10,485,760 dev tokens).
-   - Sessions longer than 32,768 tokens are split via `offsets.npy` (`nanotb_common.chunk_offsets`) into consecutive chunks of at most 32,768 tokens (BOS only at actual session starts); `BOSFinder.next_batch` follows the recipe's `BOSFinder.next_batch` logic verbatim over those chunks (every sequence starts at a chunk start, `cu_seqlens` marks every chunk boundary, and `idx` advances unconditionally on each loop iteration).
+   - Sessions longer than 32,768 tokens are split via `offsets.npy` (`flashswe_common.chunk_offsets`) into consecutive chunks of at most 32,768 tokens (BOS only at actual session starts); `BOSFinder.next_batch` follows the recipe's `BOSFinder.next_batch` logic verbatim over those chunks (every sequence starts at a chunk start, `cu_seqlens` marks every chunk boundary, and `idx` advances unconditionally on each loop iteration).
    - All attention windows (`ws_schedule`, `ws_final`, `ws_validate_post_yarn_ext`, `get_ws`) are fixed at `256 * 128 = 32768` tokens from step 0. Partial key offset stays on layers `(3, 10)`.
    - `Yarn.reset()` keeps the recipe's RoPE base (`1024`) and half-truncated dims (`head_dim // 4`) and applies `self.apply(3, 256)` at initialization so YaRN is fixed at 32K from step 0 with no window warmup transitions. `TrainingManager.get_transition_steps()` tracks batch-size, MTP-length, `split_step`, and extension transitions so all stage graphs are still compiled during warmup outside the clock.
    - Batch size per step (`sequences_per_gpu * 32768 * 8`, rounded to whole 32K sequences per GPU, `>= 1` per GPU):

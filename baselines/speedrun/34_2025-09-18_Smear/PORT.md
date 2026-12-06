@@ -1,4 +1,4 @@
-# Speedrun #34: 2025-09-18_Smear (2.547 min), nanotb port (32K lock)
+# Speedrun #34: 2025-09-18_Smear (2.547 min), FlashSWE port (32K lock)
 
 - Record: Smear token embeddings 1 position forward (`2025-09-18_Smear`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #34 (2.547 minutes)
@@ -45,8 +45,8 @@
 
 ## Other port changes (full diff in `PORT.diff`)
 
-1. Data loader (`_nanotb_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
-   via `nanotb_common` (`uint32` memmap, `BOS_ID = 128000`). Adds `--data`, `--out`, `--seed` CLI arguments (`--seed 0`
+1. Data loader (`_flashswe_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
+   via `flashswe_common` (`uint32` memmap, `BOS_ID = 128000`). Adds `--data`, `--out`, `--seed` CLI arguments (`--seed 0`
    keeps the record's unseeded run; non-zero seeds `torch.manual_seed`). Validation stays (every 125 steps and final step
    on `dev/tokens.bin`, outside the clock).
 2. Vocab size: `vocab_size = 128256` (`NC.VOCAB`, already a multiple of 128) in place of `50257` (padded to `50304`).
@@ -65,7 +65,7 @@
      FA3 build for `torch 2.10+cu128` on offline compute nodes).
    - Binds the startup dummy `.backward()` tensor to `LOCAL_RANK` instead of rank 0, and creates parent dirs for
      `logs/smear/<uuid>.txt`.
-7. Wrap-around: `_nanotb_data_generator` wraps `idx` / `pos` to 0 at epoch end (not reached in 1,645 steps:
+7. Wrap-around: `_flashswe_data_generator` wraps `idx` / `pos` to 0 at epoch end (not reached in 1,645 steps:
    862.5M < 2.07B train tokens).
 8. 32K lock: documented in the section above.
 9. Training-loss log: records each step's detached training loss (`nats/token`, divided by per-rank batch tokens) and

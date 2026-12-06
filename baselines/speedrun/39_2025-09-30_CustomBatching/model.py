@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #39 port (2025-09-30_CustomBatching) under the 32K lock.
+"""FlashSWE scoring interface for the speedrun #39 port (2025-09-30_CustomBatching) under the 32K lock.
 
 The model classes are copied from orig_train.py (logged in records/track_1_short/2025-09-30_CustomBatching/40b101b1-77ea-45ea-a089-1d3a647daa22.txt).
 Scoring uses F.scaled_dot_product_attention (is_causal=True on single-document scoring windows, or an explicit
@@ -12,7 +12,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 CONTEXT = 32768
 BLOCK_SIZE = 128
@@ -185,7 +185,7 @@ class GPT(nn.Module):
 
 def _build_doc_mask(idx: Tensor, window: int = CONTEXT) -> Tensor:
     T = idx.numel()
-    docs = NC.pack_chunk_doc_ids(idx)  # nanotb: break on BOS (128000) and after EOS (128001)
+    docs = NC.pack_chunk_doc_ids(idx)  # FlashSWE: break on BOS (128000) and after EOS (128001)
     q_idx = torch.arange(T, device=idx.device)[:, None]
     kv_idx = torch.arange(T, device=idx.device)[None, :]
     return (q_idx >= kv_idx) & (docs[q_idx] == docs[kv_idx]) & (q_idx - kv_idx <= window)

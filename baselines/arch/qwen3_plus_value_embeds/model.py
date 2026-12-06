@@ -24,7 +24,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 BOS_ID, EOS_ID = 128000, 128001
-VE_GATE_DIM = 12  # nanotb: 6 channels from normed hidden h[:, :6] + 6 channels from ve[:, :6] (speedrun #84)
+VE_GATE_DIM = 12  # FlashSWE: 6 channels from normed hidden h[:, :6] + 6 channels from ve[:, :6] (speedrun #84)
 CONFIG = dict(vocab=128256, hidden=512, inter=1792, layers=6, heads=8, kv_heads=8, head_dim=64, rope_theta=500000.0,
               eps=1e-5, seq_len=32768, ve_layers=[1, 2, 3, 4, 5], ve_gate_dim=VE_GATE_DIM)
 
@@ -61,7 +61,7 @@ def apply_rope(x, cos, sin):
 
 
 def _cpu_varlen_causal_attn(q, k, v, cu_seqlens, enable_gqa):
-    """# nanotb: exact f32-accumulated varlen causal attention fallback for CPU checks and CPU scoring."""
+    """# FlashSWE: exact f32-accumulated varlen causal attention fallback for CPU checks and CPU scoring."""
     outs = []
     idx64 = torch.arange(64, device=q.device)
     for i in range(cu_seqlens.numel() - 1):
@@ -139,7 +139,7 @@ def block_pre(x, ln, wq, wk, wv, qn, kn, cos, sin, H: int, KV: int, hd: int, eps
 
 
 def block_pre_ve(x, ve, ln, wq, wk, wv, wveg, qn, kn, cos, sin, H: int, KV: int, hd: int, eps: float):
-    # nanotb: speedrun #84 CausalSelfAttention.forward lines 1131-1132: v = v + 2*sigmoid(linear([h[:6], ve[:6]], wveg)) * ve
+    # FlashSWE: speedrun #84 CausalSelfAttention.forward lines 1131-1132: v = v + 2*sigmoid(linear([h[:6], ve[:6]], wveg)) * ve
     N = x.shape[0]
     h = rms_norm(x, ln, eps).to(torch.bfloat16)
     q = F.linear(h, wq.to(torch.bfloat16)).view(N, H, hd)
@@ -179,7 +179,7 @@ class Qwen3(nn.Module):
         self.c = dict(c)
         L = c["layers"]
         assert L >= 6, "speedrun .01 ... 234 value-embedding schedule requires >= 6 layers"
-        # nanotb: speedrun #84 lines 1200 & 1342: [None, ve[0], ve[1], *([None] * (L - 6)), ve[2], ve[3], ve[4]]
+        # FlashSWE: speedrun #84 lines 1200 & 1342: [None, ve[0], ve[1], *([None] * (L - 6)), ve[2], ve[3], ve[4]]
         self.ve_slot = [None, 0, 1] + [None] * (L - 6) + [2, 3, 4]
         self.embed = nn.Embedding(c["vocab"], c["hidden"])
         self.value_embeds = nn.ModuleList([nn.Embedding(c["vocab"], c["hidden"]) for _ in range(5)])
@@ -205,7 +205,7 @@ class Qwen3(nn.Module):
         for n, p in self.named_parameters():
             if p.ndim == 1:
                 p.fill_(1.0)
-        # nanotb: draw added component weights after trunk so trunk init is identical to base qwen3 at seed=0
+        # FlashSWE: draw added component weights after trunk so trunk init is identical to base qwen3 at seed=0
         for blk in self.layers:
             if blk.has_ve:
                 blk.ve_gate.weight.copy_(tn(blk.ve_gate.weight.shape) / math.sqrt(blk.ve_gate.weight.shape[1]))
@@ -254,7 +254,7 @@ def doc_boundaries(ids_2d):
 
 
 class _M:
-    """nanotb scoring model wrapper."""
+    """FlashSWE scoring model wrapper."""
 
     def __init__(self, model, tok, device, context):
         self.model, self.tok, self.device = model, tok, device

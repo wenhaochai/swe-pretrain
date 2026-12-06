@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #12 port (2024-11-19_FlexAttention). The model classes are copied from
+"""FlashSWE scoring interface for the speedrun #12 port (2024-11-19_FlexAttention). The model classes are copied from
 orig_train.py (the source logged in records/track_1_short/2024-11-19_FlexAttention/8384493d-....txt); the only change
 in the copy is the attention call: training uses flex_attention with a BlockMask, scoring uses
 F.scaled_dot_product_attention with the same mask as a dense boolean tensor (causal & same document; window = 32768
@@ -12,9 +12,9 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
-CONTEXT = 32768  # nanotb 32K lock (was 2048)
+CONTEXT = 32768  # FlashSWE 32K lock (was 2048)
 
 class Rotary(torch.nn.Module):
 

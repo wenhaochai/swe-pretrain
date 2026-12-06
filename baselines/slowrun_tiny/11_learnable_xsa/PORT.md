@@ -1,4 +1,4 @@
-# Slowrun tiny #11: Add learnable XSA (val loss 3.329, 14.7 min), nanotb port (32K context lock)
+# Slowrun tiny #11: Add learnable XSA (val loss 3.329, 14.7 min), FlashSWE port (32K context lock)
 
 - Record: Add learnable XSA
 - Track and number: NanoGPT Slowrun Tiny Track (15 min), #11 (val loss 3.329, 14.7 mins)
@@ -14,9 +14,9 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `DataLoader` loads `<data>/{train,dev}/{tokens.bin,offsets.npy}` via `_nanotb_docs`: train uses the 100M-token session subset (`NC.slowrun_subset`) chunked at 32,768 (`NC.chunk_offsets`; `default_shuffle_seed = 43`, `doc_shuffle=True`); validation uses the first 10M tokens of `dev/tokens.bin` chunked at 32,768 (`default_shuffle_seed = 42`, `doc_shuffle=False`). `BOS_ID = 128000` (`NC.BOS`) replaces `50256`. `--data/--out/--seed` are added (`42 + --seed`).
+1. Data loader. `DataLoader` loads `<data>/{train,dev}/{tokens.bin,offsets.npy}` via `_flashswe_docs`: train uses the 100M-token session subset (`NC.slowrun_subset`) chunked at 32,768 (`NC.chunk_offsets`; `default_shuffle_seed = 43`, `doc_shuffle=True`); validation uses the first 10M tokens of `dev/tokens.bin` chunked at 32,768 (`default_shuffle_seed = 42`, `doc_shuffle=False`). `BOS_ID = 128000` (`NC.BOS`) replaces `50256`. `--data/--out/--seed` are added (`42 + --seed`).
 2. Vocab 128,256 (`NC.VOCAB`) in place of 50,257 (already a multiple of 64). `token_bytes` (validation BPB only) comes from `_marin_token_bytes` (BOS/EOS = 0 bytes). `import tiktoken` is removed.
-3. nanotb clock: `clock.init(args.out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step. Training stops when the 900 s budget is spent (or `max_train_steps=3040`, whichever comes first).
+3. FlashSWE clock: `clock.init(args.out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step. Training stops when the 900 s budget is spent (or `max_train_steps=3040`, whichever comes first).
 4. Saving: replaces the final `torch.save(..., artifact_model_path)` with `NC.save_ckpt(args.out, ...)` on rank 0 and removes temporary `late_ckpt_paths` files.
 5. `model.py`: copies the recipe's model classes (including `xsa_alphas` and `_xsa_enabled`), uses the SDPA path for `flash_attn_func`, evaluates `lm_head` + softcap in row chunks via `NC.chunked_logits`, runs under bf16 autocast on CUDA with `wte` in bf16, and exposes `load(ckpt_dir, device)` with `context = 32768`.
 6. Compat fixes: `--device-batch-size` default set to `1` (`grad_accum_steps = 2` -> `TOTAL_BATCH_SIZE = 524,288` unchanged, avoiding 80 GiB OOM at `B = 2`).

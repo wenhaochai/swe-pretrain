@@ -1,4 +1,4 @@
-"""GAU++ with DualSurface lexical slice sharing (`gau_pp_ds`) + MuonH trainer for the nanotb iso-parameter architecture ablation,
+"""GAU++ with DualSurface lexical slice sharing (`gau_pp_ds`) + MuonH trainer for the FlashSWE iso-parameter architecture ablation,
 adapted from `baselines/qwen3_130m/train.py` (`docs/PORTING_32K.md`):
 
     torchrun --standalone --nproc_per_node=8 train.py --data <dir> --out <dir> --seed <int>
@@ -39,12 +39,12 @@ import torch.distributed as dist
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-for _p in (os.environ.get("NANOTB_ROOT"), os.path.dirname(os.path.dirname(HERE)),
+for _p in (os.environ.get("FLASHSWE_ROOT"), os.path.dirname(os.path.dirname(HERE)),
            os.path.abspath(os.path.join(HERE, "..", "..", ".."))):
-    if _p and os.path.isdir(os.path.join(_p, "nanotb")) and _p not in sys.path:
+    if _p and os.path.isdir(os.path.join(_p, "flashswe")) and _p not in sys.path:
         sys.path.append(_p)
-from nanotb import clock  # noqa: E402
-import nanotb_common as NC  # noqa: E402  # nanotb: data tokenizer lookup + per-step train_curve.jsonl logging
+from flashswe import clock  # noqa: E402
+import flashswe_common as NC  # noqa: E402  # FlashSWE: data tokenizer lookup + per-step train_curve.jsonl logging
 
 import model as M  # noqa: E402
 
@@ -55,14 +55,14 @@ def parse():
     ap.add_argument("--out", required=True)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--tokenizer", default=None, help="Path to tokenizer.json (defaults to <data>/tokenizer/tokenizer.json)")
-    # nanotb: arch-ablation protocol runs at lr_mult = 1.0 (overridable via LR_MULT or --lr_mult)
+    # FlashSWE: arch-ablation protocol runs at lr_mult = 1.0 (overridable via LR_MULT or --lr_mult)
     ap.add_argument("--lr_mult", type=float, default=float(os.environ.get("LR_MULT", "1.0")))
     ap.add_argument("--steps", type=int, default=4959)
     ap.add_argument("--batch", type=int, default=int(os.environ.get("BATCH_SIZE", "16")))        # windows per step (global)
     ap.add_argument("--seq_len", type=int, default=int(os.environ.get("SEQ_LEN", "32768")))
     ap.add_argument("--eval_split", default="dev")
     ap.add_argument("--eval_windows", type=int, default=0)  # 0 = all
-    ap.add_argument("--time_schedule", type=int, default=int(os.environ.get("NANOTB_TIME_SCHEDULE", "0")))  # nanotb: step-based schedule (time-aware OFF per protocol)
+    ap.add_argument("--time_schedule", type=int, default=int(os.environ.get("FLASHSWE_TIME_SCHEDULE", "0")))  # FlashSWE: step-based schedule (time-aware OFF per protocol)
     ap.add_argument("--max_steps", type=int, default=int(os.environ.get("MAX_STEPS", "0")))
     ap.add_argument("--compile", type=int, default=1)
     ap.add_argument("--ce_chunk", type=int, default=8192)
@@ -112,7 +112,7 @@ class Loader:
             uniq = torch.from_numpy(np.unique(np.concatenate(allw)))   # rows of the embedding with a gradient this step
             t = torch.from_numpy(ids)
             cu, mx = M.doc_boundaries(t)
-            if torch.cuda.is_available():   # nanotb: pin host buffers on GPU; plain tensors on CPU
+            if torch.cuda.is_available():   # FlashSWE: pin host buffers on GPU; plain tensors on CPU
                 self.q.put((t.flatten().pin_memory(), cu.pin_memory(), mx, uniq.pin_memory()))
             else:
                 self.q.put((t.flatten(), cu, mx, uniq))
@@ -219,7 +219,7 @@ class MuonH:
             self.groups.setdefault(key, []).append(i)
         self.head = model.lm_head.weight
         self.h_mu, self.h_nu, self.t = torch.zeros_like(self.head), torch.zeros_like(self.head), 0
-        # nanotb: route embed + 1-D norms/scales/queries + 3-D AttnRes/message queries and short-conv taps to Adam
+        # FlashSWE: route embed + 1-D norms/scales/queries + 3-D AttnRes/message queries and short-conv taps to Adam
         self.adam_params = [model.embed.weight] + [p for p in model.parameters() if p.ndim != 2]
         n_all = sum(p.numel() for p in model.parameters())
         assert sum(p.numel() for p in self.muon + [self.head] + self.adam_params) == n_all
@@ -344,7 +344,7 @@ def main():
         torch.cuda.set_device(local)
         device = torch.device("cuda", local)
         torch.backends.cuda.matmul.allow_tf32 = True   # f32 matmuls are only the Newton-Schulz iterations
-    else:   # nanotb: CPU gloo fallback for unit and smoke tests without GPUs
+    else:   # FlashSWE: CPU gloo fallback for unit and smoke tests without GPUs
         dist.init_process_group("gloo")
         rank, world = dist.get_rank(), dist.get_world_size()
         device = torch.device("cpu")
@@ -354,7 +354,7 @@ def main():
     if rank == 0:
         os.makedirs(args.out, exist_ok=True)
 
-    # nanotb: resumable checkpoint support (<out>/resume/ckpt.pt + NC.resume_clock) for multi-segment runs
+    # FlashSWE: resumable checkpoint support (<out>/resume/ckpt.pt + NC.resume_clock) for multi-segment runs
     resume_dir = os.path.join(args.out, "resume")
     resume_path = os.path.join(resume_dir, "ckpt.pt")
     has_resume = os.path.isfile(resume_path)
@@ -365,9 +365,9 @@ def main():
     else:
         clock.init(args.out)
 
-    model = M.GAUPP(dict(M.CONFIG, seq_len=T)).to(device)   # nanotb: GAU++ trunk
+    model = M.GAUPP(dict(M.CONFIG, seq_len=T)).to(device)   # FlashSWE: GAU++ trunk
     surf_rows = None
-    if model.c["dual_surface"]:   # nanotb: DualSurface lexical group rows on the Llama 3 vocabulary (deterministic)
+    if model.c["dual_surface"]:   # FlashSWE: DualSurface lexical group rows on the Llama 3 vocabulary (deterministic)
         _tok_init = NC.tokenizer_path(args.tokenizer) if args.tokenizer else NC.data_tokenizer(args.data)
         surf_rows = M.build_surface_rows(_tok_init, model.c["vocab"]).to(device)
         model.set_surface_rows(surf_rows)
@@ -379,7 +379,7 @@ def main():
 
     global _ce_chunk_c
     global _adamh_c
-    if args.compile and device.type == "cuda":   # nanotb: skip torch.compile during CPU smoke checks
+    if args.compile and device.type == "cuda":   # FlashSWE: skip torch.compile during CPU smoke checks
         M.compile_blocks()
         _ce_chunk_c = torch.compile(_ce_chunk)
         _adamh_c = torch.compile(_adamh)
@@ -394,7 +394,7 @@ def main():
         group_of[p] = "adam"
     works = {"muon": [], "head": [], "adam": []}
 
-    def _all_reduce_avg(t):   # nanotb: ReduceOp.AVG on NCCL; exact fallback on single-rank / CPU gloo
+    def _all_reduce_avg(t):   # FlashSWE: ReduceOp.AVG on NCCL; exact fallback on single-rank / CPU gloo
         if world == 1:
             return None
         if device.type == "cuda":
@@ -407,7 +407,7 @@ def main():
 
     def _reduce_hook(p):   # all-reduce each gradient as soon as autograd has it (overlaps the rest of the backward)
         if p is emb and args.sparse_embed_reduce:   # exact: rows absent from the global batch are zero on every rank
-            idx = loader.uniq if surf_rows is None else M.surface_owner_rows(loader.uniq, surf_rows)   # nanotb: include DualSurface representative rows
+            idx = loader.uniq if surf_rows is None else M.surface_owner_rows(loader.uniq, surf_rows)   # FlashSWE: include DualSurface representative rows
             rows = p.grad.index_select(0, idx)
             emb_rows["v"] = (idx, rows)
             works["adam"].append(_all_reduce_avg(rows))
@@ -434,7 +434,7 @@ def main():
         h = model.hidden(ids, cu, T)
         tgt = torch.roll(ids, -1)   # the last position of each window is masked, so the roll's wrap is unused
         loss = ChunkedCE.apply(h, model.head_weight(), tgt, w_mask, args.ce_chunk, gW)
-        if surf_rows is not None:   # nanotb: DualSurface, d(loss)/d(composed head) -> d(loss)/d(lm_head)
+        if surf_rows is not None:   # FlashSWE: DualSurface, d(loss)/d(composed head) -> d(loss)/d(lm_head)
             M.scatter_surface_grad_(gW, surf_rows)
         works["head"].append(_all_reduce_avg(gW))
         loss.backward()
@@ -491,16 +491,16 @@ def main():
         if args.wandb:
             try:
                 import wandb
-                wb = wandb.init(project="nanotb", name=args.wandb, config=vars(args),
-                                mode=os.environ.get("NANOTB_WANDB_MODE", "offline"))
+                wb = wandb.init(project="flashswe", name=args.wandb, config=vars(args),
+                                mode=os.environ.get("FLASHSWE_WANDB_MODE", "offline"))
             except Exception as e:   # logging must never kill a run
                 print("wandb off:", e, flush=True)
         logf = open(os.path.join(args.out, "train_log.jsonl"), "a" if has_resume else "w", buffering=1)
 
     budget = clock.budget_seconds()
     peak_lr, peak_alr = 0.02 * args.lr_mult, 0.008 * args.lr_mult
-    ckpt_interval = float(os.environ.get("NANOTB_CKPT_SECONDS", "900"))
-    ckpt_every = int(os.environ.get("NANOTB_CKPT_EVERY", "0"))
+    ckpt_interval = float(os.environ.get("FLASHSWE_CKPT_SECONDS", "900"))
+    ckpt_every = int(os.environ.get("FLASHSWE_CKPT_EVERY", "0"))
     last_ckpt_m = time.monotonic()
     sig_state = {"stop": False}
 
@@ -558,7 +558,7 @@ def main():
         ld = loss.detach()
         losses.append(ld)
         if rank == 0:
-            _train_curve.append((step, clock.total(), ld))   # nanotb: keep on GPU during timed loop; flush after
+            _train_curve.append((step, clock.total(), ld))   # FlashSWE: keep on GPU during timed loop; flush after
         if rank == 0 and (step % args.log_every == 0 or step <= 3):
             ls = torch.stack(losses).float()
             dist_t = clock.total() - last_t
@@ -600,13 +600,13 @@ def main():
             break
 
     train_s = clock.total()
-    model.fold_surface()   # nanotb: DualSurface folded into plain embed / lm_head (no-op for gau_pp)
+    model.fold_surface()   # FlashSWE: DualSurface folded into plain embed / lm_head (no-op for gau_pp)
     # evaluation, train_curve.jsonl, and checkpoint (not clocked)
     if rank == 0:
         curve_path = os.path.join(args.out, "train_curve.jsonl")
         if os.path.exists(curve_path):
             os.remove(curve_path)
-        for _st, _ts, _ls in _train_curve:   # nanotb: write per-step train_curve.jsonl via nanotb_common
+        for _st, _ts, _ls in _train_curve:   # FlashSWE: write per-step train_curve.jsonl via flashswe_common
             NC.log_train_point(args.out, _st, _ls, train_seconds=_ts)
     ev = {}
     split = os.path.join(args.data, args.eval_split)

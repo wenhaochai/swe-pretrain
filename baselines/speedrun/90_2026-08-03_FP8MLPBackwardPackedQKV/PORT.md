@@ -1,4 +1,4 @@
-# Speedrun #90: 2026-08-03_FP8MLPBackwardPackedQKV, nanotb 32K port
+# Speedrun #90: 2026-08-03_FP8MLPBackwardPackedQKV, FlashSWE 32K port
 
 - Record: 128 -> 96 dim QK, Fuse QK Norm, RoPE, and KeyOffset into Triton, Move MLP bwk to FP8, Move QKV fwd and bwk to FP8. (`2026-08-03_FP8MLPBackwardPackedQKV`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #90 (1.13 minutes)
@@ -30,7 +30,7 @@
 ## Port changes (full diff in `PORT.diff`)
 
 1. Data loader (`train.py`).
-   - `_nanotb_shards` cuts `<data>/train/tokens.bin` (`uint32` Marin IDs `< 128256`, read via parallel `preadv` into
+   - `_flashswe_shards` cuts `<data>/train/tokens.bin` (`uint32` Marin IDs `< 128256`, read via parallel `preadv` into
      pinned `int32` buffers) into 21 virtual shards of ~100M tokens aligned to whole sessions via `offsets.npy`.
    - `BOS_ID = 128000` (Marin `<|begin_of_text|>`) in place of GPT-2's `50256`.
    - CLI `--data`, `--out`, `--seed` parsed via `argparse` (`--seed 0` keeps the unseeded default; `--seed s > 0` acts as
@@ -45,19 +45,19 @@
      runs inside step 0's clocked interval on the 128,000 byte-BPE Marin tokens (leaving out the 256 added special tokens).
    - `Hyperparameters.bigram_vocab_size` resized proportionally from `50304 * 15 // 2` (`377,280`) to `128256 * 15 // 2`
      (`961,920`, 120,240 rows/rank across 8 GPUs, dim 768).
-3. nanotb clock (`train.py`).
+3. FlashSWE clock (`train.py`).
    - `clock.init(--out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step in
      the training section (1,315 clocked steps; step 0's interval includes `build_prefix_table`, matching the record's timer).
      Compile/warmup (reset to `initial_state`) and validation stay outside the clock.
 4. Saving (`train.py`).
-   - Replaces `torch.save(logs/<run>/state_step*.pt)` at `last_step` with `nanotb_common.save_ckpt(--out, ...)` on rank 0,
+   - Replaces `torch.save(logs/<run>/state_step*.pt)` at `last_step` with `flashswe_common.save_ckpt(--out, ...)` on rank 0,
      writing `model.pt` (excluding training-only FP8 scale/amax buffers), `config.json`, and `tokenizer.json`.
 5. `model.py` (scoring interface).
    - Plain-PyTorch transcription of `GPT.forward` in eval mode (`self.training == False`), including 96-dim QK norm + RoPE +
      paired-head interleave + key offset on `(3, 10)`, layer-10 post-only DC attention correction (`window = 112`), algebraic
      XSA on `(1, 3, 4, 7)`, MUDD dynamic gates and residual skips, bigram sign-trick embedding (`bigram_hash` matching
      `get_bigram_hash` with `(mod, x[1])` at position 1), transposed O projection, bf16 `relu(x @ W1^T)^2 @ W2`, and
-     2048-row logit slabbing via `nanotb_common.chunked_logits`. `context = 32768`, `bos_id = 128000`.
+     2048-row logit slabbing via `flashswe_common.chunked_logits`. `context = 32768`, `bos_id = 128000`.
 6. Compatibility (`triton_kernels.py`, `train.py`), no change of the algorithm.
    - At `VOCAB_SIZE = 128256`, the fused CE kernel's bf16 shared-memory sigmoid cache (`256,512` B) exceeds H100's 227 KB
      per-block limit; past that limit `shared_mem = 0` and the kernel recomputes the cached `__nv_bfloat16` sigmoid value
@@ -80,7 +80,7 @@
    - `Yarn.reset()` keeps the recipe's RoPE base (`1024`), `qk_dim = 96` (`rotary_dim = 48`), and `0.1 * sqrt(128/96)` base
      scale and applies `self.apply(384, 32768)` once so YaRN is fixed at 32K from step 0.
    - Sessions `> 32,768` tokens are split into consecutive `<= 32,768` chunks (`offsets.npy`, BOS only at session starts)
-     and greedily packed per rank via the recipe's `Shard.next_batch` aligner (`nanotb_common.chunk_offsets` on `offsets.npy`, with `pack_chunk_doc_ids` document masks in `model.py`);
+     and greedily packed per rank via the recipe's `Shard.next_batch` aligner (`flashswe_common.chunk_offsets` on `offsets.npy`, with `pack_chunk_doc_ids` document masks in `model.py`);
      `TRAIN_MAX_NUM_DOCS[65536] = 128`.
    - Tokens per optimizer step (rounded to whole 32,768-token sequences per GPU, `>= 1` per GPU; 8 GPUs):
      - Stage 0 (steps 0..423, 423 steps): `131,072 -> 262,144` (0.5 -> 1 seq/GPU, **2.00x**, +131,072).
@@ -94,7 +94,7 @@
      on the GPU alongside `(clock.steps(), clock.total())` recorded right after `clock.stop()`, with zero device-to-host
      sync or collective inside the clocked loop. After the clocked steps end (`last_step`), losses are averaged across
      all 8 ranks (`dist.all_reduce(..., AVG)`) and rank 0 writes all 1,315 rows to `<out>/train_curve.jsonl` via
-     `nanotb_common.log_train_point`.
+     `flashswe_common.log_train_point`.
 
 Optional upstream `--run_evals` (`evals.hellaswag`) remains `False` by default and is not bundled in this port.
 

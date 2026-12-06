@@ -1,15 +1,15 @@
-# `gau_pp_ds`: GAU++ + DualSurface Lexical Slice Sharing — nanotb Architecture Ablation Port
+# `gau_pp_ds`: GAU++ + DualSurface Lexical Slice Sharing — FlashSWE Architecture Ablation Port
 
 ## Sources, Authors, and License
 
-1. **`nanotb` Speedrun Autoresearch Swarm (`sr` agents: `sr-40` hybrid GAU + SwiGLU ancestor, `sr-51` / `sr-53` `MHGAU` trunk & `DualSurface` `lexical.py`)**
-   - Authors: `nanotb` authors and speedrun autoresearch swarm agents
+1. **FlashSWE Speedrun Autoresearch Swarm (`sr` agents: `sr-40` hybrid GAU + SwiGLU ancestor, `sr-51` / `sr-53` `MHGAU` trunk & `DualSurface` `lexical.py`)**
+   - Authors: FlashSWE authors and speedrun autoresearch swarm agents
    - Foundational GAU reference: Weizhe Hua, Zihang Dai, Hanxiao Liu, Quoc V. Le (2022), *Transformer Quality in Linear Time* (<https://arxiv.org/abs/2202.10447>)
-   - License: **MIT License**, Copyright (c) 2026 nanotb authors.
-2. **`nanotb` Reference Trainer (`baselines/qwen3_130m/train.py`) and `baselines/arch/gau_pp`**
-   - License: **MIT License**, Copyright (c) 2026 nanotb authors.
+   - License: **MIT License**, Copyright (c) 2026 FlashSWE authors.
+2. **FlashSWE Reference Trainer (`baselines/qwen3_130m/train.py`) and `baselines/arch/gau_pp`**
+   - License: **MIT License**, Copyright (c) 2026 FlashSWE authors.
 
-## Scaled Configuration and Protocol Changes (`# nanotb:`)
+## Scaled Configuration and Protocol Changes (`# FlashSWE:`)
 
 1. **Single-toggle addition over `baselines/arch/gau_pp` (`CONFIG["dual_surface"] = True`)**:
    - Inverts the GPT-2 byte-level BPE map on `<data>/tokenizer/tokenizer.json` (`128,256` tokens) so each regular BPE piece maps `[256:384]`, `[384:448]`, and `[448:512]` to the lowest token ID sharing its stripped lowercase stem, digit-masked 3-byte prefix, and digit-masked 3-byte suffix (special tokens `>= 128000` map only to themselves).
@@ -18,7 +18,7 @@
 
 ## License
 
-MIT License, Copyright (c) 2026 nanotb authors.
+MIT License, Copyright (c) 2026 FlashSWE authors.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 

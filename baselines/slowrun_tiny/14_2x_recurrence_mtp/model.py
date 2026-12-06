@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the slowrun tiny #14 port (2x recurrence + fp8 MTP + full-layer XSA,
+"""FlashSWE scoring interface for the slowrun tiny #14 port (2x recurrence + fp8 MTP + full-layer XSA,
 qlabs-eng/slowrun d1fbdb76 tiny/train.py). The model code is copied from orig_train.py (without importing cuda_kernels
 so CPU and single-GPU scoring work cleanly); scoring uses the recipe's own SDPA path of flash_attn_func.
 Context = 32768 (RULE_32K.md)."""
@@ -9,7 +9,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 DEPTH, N_EMBD, N_HEAD = 16, 1024, 8
 MAX_SEQ_LEN = NC.CONTEXT_32K

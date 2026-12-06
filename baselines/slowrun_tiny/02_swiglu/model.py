@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the slowrun tiny #2 port (SwiGLU, qlabs-eng/slowrun efa7f2e tiny/train.py, 32K lock).
+"""FlashSWE scoring interface for the slowrun tiny #2 port (SwiGLU, qlabs-eng/slowrun efa7f2e tiny/train.py, 32K lock).
 The model code is copied from train.py; scoring always takes the recipe's own SDPA fallback path of flash_attn_func
 (full causal 32K attention, CPU-capable). Context = 32768 (RULE_32K.md)."""
 from dataclasses import dataclass
@@ -8,7 +8,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 DEPTH, N_EMBD, N_HEAD = 16, 1024, 8
 MAX_SEQ_LEN = NC.CONTEXT_32K
@@ -209,7 +209,7 @@ class GPT(nn.Module):
             ve = self.ve_projs[str(i)](x0) if str(i) in self.ve_projs else None
             x = block(x, ve, cos_sin, self.window_sizes[i])
         x = norm(x)
-        if targets is None:  # nanotb scoring memory (RULE_32K.md): chunked head + softcap avoids 16.8 GB temporaries
+        if targets is None:  # FlashSWE scoring memory (RULE_32K.md): chunked head + softcap avoids 16.8 GB temporaries
             head_fn = lambda h: 15 * torch.tanh(self.lm_head(h)[..., :self.config.vocab_size].float() / 15)
             out = [NC.chunked_logits(x[b], head_fn) for b in range(B)]
             return out[0][None] if B == 1 else torch.stack(out)

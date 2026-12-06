@@ -1,4 +1,4 @@
-# Slowrun two-hour #4: Add weight decay schedule, adjust learning rate schedule (val loss 3.150, 117.5 min), nanotb port (32K lock)
+# Slowrun two-hour #4: Add weight decay schedule, adjust learning rate schedule (val loss 3.150, 117.5 min), FlashSWE port (32K lock)
 
 - Record: Add weight decay schedule, adjust learning rate schedule
 - Track and number: NanoGPT Slowrun Two-Hour Track (2 hours), #04 (val loss 3.150, 117.5 mins)
@@ -33,17 +33,17 @@ Note on compilation: each `Block` (and `mtp_block` where present) is compiled vi
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader (`train.py`, `_nanotb_sequences`). When given a nanotb split directory, `DataLoader` reads
+1. Data loader (`train.py`, `_flashswe_sequences`). When given a FlashSWE split directory, `DataLoader` reads
    `<data>/<split>/{tokens.bin,offsets.npy}`: `train` selects whole sessions in
-   `np.random.default_rng(0).permutation(N)` order up to 100,000,000 tokens (`nanotb_common.slowrun_subset`: 2,297
+   `np.random.default_rng(0).permutation(N)` order up to 100,000,000 tokens (`flashswe_common.slowrun_subset`: 2,297
    sessions, 99,967,098 tokens, each starting with BOS 128000), splits sessions longer than 32,768 tokens into
-   consecutive `<= 32,768` chunks (`nanotb_common.chunk_offsets`), cuts into `(T + 1)` sequences, and permutes with
+   consecutive `<= 32,768` chunks (`flashswe_common.chunk_offsets`), cuts into `(T + 1)` sequences, and permutes with
    `prepare_data.py`'s seed 43; `dev` takes the first 10,000,000 tokens of `dev/tokens.bin` and permutes with seed 42.
    Adds `--data`, `--out`, and `--seed` (`42 + --seed`, so `--seed 0` runs seed 42).
 2. Vocabulary size 128,256 (`NC.VOCAB`, already a multiple of 64) in place of 50,257. `token_bytes` for optional
    validation BPB is derived from `tokenizer.json` (`_marin_token_bytes`, with BOS 128000 and EOS 128001 counting 0
    bytes, replacing GPT-2 `<|endoftext|>`); `tiktoken` is removed.
-3. nanotb clock: `clock.init(args.out)` after `dist.init_process_group`; `clock.start()` and `clock.stop()` around each
+3. FlashSWE clock: `clock.init(args.out)` after `dist.init_process_group`; `clock.start()` and `clock.stop()` around each
    optimizer step. Training stops when the 7,200 s two-hour track budget is spent or after all 22 epochs complete.
 4. Saving: captures final `orig_model` inference weights (stripping training-only `mtp_proj.*` and `mtp_block.*`
    parameters) and moves up to the last 11 completed epoch checkpoints (each stored without `mtp_*` weights, with
@@ -81,7 +81,7 @@ Note on compilation: each `Block` (and `mtp_block` where present) is compiled vi
 9. training-loss log (`docs/PORTING_32K.md`): each micro-step's detached training loss tensor is kept on GPU; after
    `clock.stop()`, rank 0 appends `(step, clock.total(), mean_step_loss)` and writes one line per step to
    `<out>/train_curve.jsonl` via `NC.log_train_point` after the clocked loop ends.
-10. time-aware schedule (`docs/PORTING_32K.md`): step-indexed schedules (LR warmdown, Muon momentum warmup, anti-phase weight-decay schedule, SWA cosine LR cycling) use effective progress `p = max(step / num_iterations, clock.total() / budget)` (`budget = NANOTB_TRAIN_SECONDS`, 7,200 s on this track, synchronized from rank 0 across DDP) in place of `step / num_iterations`, and epoch-indexed logic (`dupe_layers` activation (`dupe_start_epoch`), per-epoch reshuffling, late-epoch checkpoint saving, window-schedule stage boundaries) maps each of the recipe's `22` epochs onto `p in [e/22, (e+1)/22)` while keeping per-step data order unchanged and stopping at the clock cap.
+10. time-aware schedule (`docs/PORTING_32K.md`): step-indexed schedules (LR warmdown, Muon momentum warmup, anti-phase weight-decay schedule, SWA cosine LR cycling) use effective progress `p = max(step / num_iterations, clock.total() / budget)` (`budget = FLASHSWE_TRAIN_SECONDS`, 7,200 s on this track, synchronized from rank 0 across DDP) in place of `step / num_iterations`, and epoch-indexed logic (`dupe_layers` activation (`dupe_start_epoch`), per-epoch reshuffling, late-epoch checkpoint saving, window-schedule stage boundaries) maps each of the recipe's `22` epochs onto `p in [e/22, (e+1)/22)` while keeping per-step data order unchanged and stopping at the clock cap.
 
 Validation during training: skipped by default when `--patience < 0` and `--save-result` is unset (validation trains
 nothing and affects no weights, checkpoints, or RNG state, while skipping it keeps non-clocked wall time well within the

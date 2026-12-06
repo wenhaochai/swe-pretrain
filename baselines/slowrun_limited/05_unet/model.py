@@ -1,4 +1,4 @@
-"""nanotb scoring interface for slowrun limited #5 (Add U-Net architecture, qlabs-eng/slowrun e463653 train.py, 32K lock)."""
+"""FlashSWE scoring interface for slowrun limited #5 (Add U-Net architecture, qlabs-eng/slowrun e463653 train.py, 32K lock)."""
 from dataclasses import dataclass
 from types import SimpleNamespace
 
@@ -6,10 +6,10 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 DEPTH, N_EMBD, N_HEAD = 30, 1792, 14
-MAX_SEQ_LEN = NC.CONTEXT_32K  # nanotb 32K lock: 32,768 scoring context
+MAX_SEQ_LEN = NC.CONTEXT_32K  # FlashSWE 32K lock: 32,768 scoring context
 WINDOW_PATTERN = "SSSL"
 
 
@@ -37,7 +37,7 @@ def _sdpa_attention(q, k, v, window_size, enable_gqa):
 
 
 def flash_attn_func(q, k, v, causal=False, window_size=(-1, -1)):
-    """nanotb (5): SDPA causal attention matching FA3 on CPU and GPU. q, k, v: (B, T, H, D)."""
+    """FlashSWE (5): SDPA causal attention matching FA3 on CPU and GPU. q, k, v: (B, T, H, D)."""
     q, k, v = q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2)
     enable_gqa = q.size(1) != k.size(1)
     y = _sdpa_attention(q, k, v, window_size, enable_gqa)
@@ -167,7 +167,7 @@ class GPT(nn.Module):
 
     def _compute_window_sizes(self, config):
         pattern = config.window_pattern.upper()
-        long_w, short_w = config.sequence_len, config.sequence_len  # nanotb 32K lock: full 32,768 causal windows
+        long_w, short_w = config.sequence_len, config.sequence_len  # FlashSWE 32K lock: full 32,768 causal windows
         char_to_w = {"L": (long_w, 0), "S": (short_w, 0)}
         sizes = [char_to_w[pattern[i % len(pattern)]] for i in range(config.n_layer)]
         sizes[-1] = (long_w, 0)
@@ -189,7 +189,7 @@ class GPT(nn.Module):
             if i < self.encoder_layers:
                 skip_connections.append(x)
         x = norm(x)
-        if targets is None:  # nanotb (5): chunked head + softcap avoids 16.8 GB fp32 temporaries at 32K
+        if targets is None:  # FlashSWE (5): chunked head + softcap avoids 16.8 GB fp32 temporaries at 32K
             head_fn = lambda h: 15 * torch.tanh(self.lm_head(h)[..., :self.config.vocab_size].float() / 15)
             out = [NC.chunked_logits(x[b], head_fn) for b in range(B)]
             return out[0][None] if B == 1 else torch.stack(out)

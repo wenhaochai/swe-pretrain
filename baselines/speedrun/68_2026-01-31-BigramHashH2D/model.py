@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #68 port (2026-01-31-BigramHashH2D).
+"""FlashSWE scoring interface for the speedrun #68 port (2026-01-31-BigramHashH2D).
 
 Plain-PyTorch transcription of the record's eval forward (GPT.forward with self.training == False):
 no FlashAttention-3, no Triton kernels, no FP8 custom ops, so it runs on CPU and on any GPU.
@@ -11,7 +11,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 CONTEXT = 32768
 LOGIT_SLAB = 2048
@@ -32,7 +32,7 @@ def get_bigram_hash(x: Tensor, bigram_vocab_size: int) -> Tensor:
     out = torch.empty_like(xi)
     out[0] = mod
     if xi.numel() > 1:
-        # nanotb: hash (x[0], x[1]) at position 1 to match GPT._compute_bigram_hash in train.py
+        # FlashSWE: hash (x[0], x[1]) at position 1 to match GPT._compute_bigram_hash in train.py
         out[1:] = torch.bitwise_xor(36313 * xi[1:], 27191 * xi[:-1]) % mod
     return out
 

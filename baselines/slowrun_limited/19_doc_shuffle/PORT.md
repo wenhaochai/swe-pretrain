@@ -1,4 +1,4 @@
-# Slowrun limited #19: Add document-level shuffling (val loss 3.204, 59.0 min), nanotb port (32K context lock)
+# Slowrun limited #19: Add document-level shuffling (val loss 3.204, 59.0 min), FlashSWE port (32K context lock)
 
 - Record: Add document-level shuffling
 - Track and number: NanoGPT Slowrun Limited Compute Track (1 hour), #19 (val loss 3.204, 59.0 mins)
@@ -19,9 +19,9 @@ Note on compilation: each `Block` (and `mtp_block` where present) is compiled vi
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader (`_nanotb_docs`, `DataLoader`). When passed a nanotb split directory, `DataLoader` reads `<data>/<split>/{tokens.bin,offsets.npy}`: `train` selects whole sessions in `np.random.default_rng(0).permutation(N)` order up to `100,000,000` tokens (`nanotb_common.slowrun_subset`, each session led by Marin `BOS_ID = 128000`); `dev` takes the first `10,000,000` tokens of `dev/tokens.bin`. Keeps `prepare_data.py`'s shuffle seeds (`43` train, `42` val) and per-epoch document reshuffling. Adds `--data`, `--out`, and `--seed` (`42 + --seed`, so `--seed 0` matches seed `42`).
+1. Data loader (`_flashswe_docs`, `DataLoader`). When passed a FlashSWE split directory, `DataLoader` reads `<data>/<split>/{tokens.bin,offsets.npy}`: `train` selects whole sessions in `np.random.default_rng(0).permutation(N)` order up to `100,000,000` tokens (`flashswe_common.slowrun_subset`, each session led by Marin `BOS_ID = 128000`); `dev` takes the first `10,000,000` tokens of `dev/tokens.bin`. Keeps `prepare_data.py`'s shuffle seeds (`43` train, `42` val) and per-epoch document reshuffling. Adds `--data`, `--out`, and `--seed` (`42 + --seed`, so `--seed 0` matches seed `42`).
 2. Vocab `128,256` (`NC.VOCAB`, already a multiple of `64` and `8`) in place of GPT-2's `50,257`. Replaces `tiktoken` and the GPT-2 EOT 0-byte rule with Marin ByteLevel BPE byte lengths (`_marin_token_bytes`; `BOS = 128000` and `EOS = 128001` count `0` bytes).
-3. nanotb clock: `clock.init(args.out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step. Training stops when the 1-hour (`3,600` s) limited-track budget is spent.
+3. FlashSWE clock: `clock.init(args.out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step. Training stops when the 1-hour (`3,600` s) limited-track budget is spent.
 4. Saving: after training, rank 0 writes `<out>/{model.pt, config.json, tokenizer.json}` via `NC.save_ckpt`, plus the saved late epoch checkpoints (`logit_avg_*.pt`, recording each checkpoint's `dupe_layers` state and linear recency weight `w_i = (i + 1) / sum`) when at least `2` epochs completed, and cleans up temporary checkpoint directories.
 5. `model.py`: standalone scoring interface (`load(ckpt_dir, device) -> NC.Model`, `context = 32768`) copying `GPT` from `orig_train.py`, using PyTorch causal SDPA, evaluating the recipe's recency-weighted probability ensemble over the saved epoch checkpoints (or the single final model when fewer than `2` epochs completed) via row-chunked `NC.chunked_logits` (`out[None]` for batch 1).
 6. Compatibility fixes (no algorithm change):
@@ -35,7 +35,7 @@ Note on compilation: each `Block` (and `mtp_block` where present) is compiled vi
    - Tokens per optimizer step: `524,288` (`1 x 32,768 x 8 GPUs x 2 grad_accum = 524,288`, `0%` change).
    - Scoring: `model.py` `context = 32768` with `NC.chunked_logits`.
 9. training-loss log (`docs/PORTING_32K.md`): rank 0 records each step's detached microbatch-mean `lm_loss` tensor (nats/token) on GPU together with `clock.total()` after `clock.stop()`, and writes all steps to `<out>/train_curve.jsonl` after the clocked loop via `NC.log_train_point`.
-10. time-aware schedule (`docs/PORTING_32K.md`): step-indexed schedules (LR warmdown, Muon momentum warmup, SWA cosine LR cycling) use effective progress `p = max(step / num_iterations, clock.total() / budget)` (`budget = NANOTB_TRAIN_SECONDS`, 3,600 s on this track, synchronized from rank 0 across DDP) in place of `step / num_iterations`, and epoch-indexed logic (`dupe_layers` activation (`dupe_start_epoch`), per-epoch reshuffling, late-epoch checkpoint saving) maps each of the recipe's `11` epochs onto `p in [e/11, (e+1)/11)` while keeping per-step data order unchanged and stopping at the clock cap.
+10. time-aware schedule (`docs/PORTING_32K.md`): step-indexed schedules (LR warmdown, Muon momentum warmup, SWA cosine LR cycling) use effective progress `p = max(step / num_iterations, clock.total() / budget)` (`budget = FLASHSWE_TRAIN_SECONDS`, 3,600 s on this track, synchronized from rank 0 across DDP) in place of `step / num_iterations`, and epoch-indexed logic (`dupe_layers` activation (`dupe_start_epoch`), per-epoch reshuffling, late-epoch checkpoint saving) maps each of the recipe's `11` epochs onto `p in [e/11, (e+1)/11)` while keeping per-step data order unchanged and stopping at the clock cap.
 
 Validation during training: skipped by default when `--patience < 0` and `--save-result` is unset (early stopping is disabled at default `-1`, so unclocked `dev` passes train nothing and would only consume wall time; passing `--patience >= 0` or `--save-result` enables the in-training `dev` evaluations).
 

@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #53 port (53_2025-12-22_MultiTokenPrediction) under the 32K context lock.
+"""FlashSWE scoring interface for the speedrun #53 port (53_2025-12-22_MultiTokenPrediction) under the 32K context lock.
 
 The model classes transcribe orig_train.py in eval mode (`self.training == False`). Training uses
 `flash_attn_varlen_func` with 32K document-causal windows and FP8 `lm_head`; scoring uses per-document causal
@@ -12,7 +12,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 CONTEXT = 32768
 BLOCK_SIZE = 128
@@ -71,7 +71,7 @@ def rotary(x_BTHD: Tensor, cos: Tensor, sin: Tensor) -> Tensor:
 
 
 def _causal_sdpa(q: Tensor, k: Tensor, v: Tensor, window: int, scale: float, doc_splits: list[int]) -> Tensor:
-    # nanotb: right-padded per-segment causal SDPA keeps shape/strides/backend invariant to future BOS/EOS tokens
+    # FlashSWE: right-padded per-segment causal SDPA keeps shape/strides/backend invariant to future BOS/EOS tokens
     return NC.doc_causal_sdpa(q, k, v, doc_splits, window, scale)
 
 

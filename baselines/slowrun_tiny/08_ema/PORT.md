@@ -1,4 +1,4 @@
-# Slowrun tiny #8: Add EMA parameter averaging (val loss 3.353, 14.9 min), nanotb port (32K context lock)
+# Slowrun tiny #8: Add EMA parameter averaging (val loss 3.353, 14.9 min), FlashSWE port (32K context lock)
 
 - Record: Add EMA parameter averaging
 - Track and number: NanoGPT Slowrun Tiny Track (15 min), #08 (val loss 3.353, 14.9 mins)
@@ -21,15 +21,15 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `DataLoader` builds `prepare_data.py`'s sequences in memory when given a nanotb split dir
-   (`_nanotb_sequences`): train = whole sessions of `train/tokens.bin` in `np.random.default_rng(0).permutation(N)`
+1. Data loader. `DataLoader` builds `prepare_data.py`'s sequences in memory when given a FlashSWE split dir
+   (`_flashswe_sequences`): train = whole sessions of `train/tokens.bin` in `np.random.default_rng(0).permutation(N)`
    order (`NC.slowrun_subset`, 2,297 sessions, 99,967,098 tokens) concatenated into a flat stream (each session led by
    BOS 128000 and ended by EOS 128001); validation = first 10,000,000 tokens of `dev/tokens.bin`. Both are split into
    consecutive `(T+1)`-token sequences (remainder dropped) and shuffled with `RandomState(43)` (train) and
    `RandomState(42)` (dev), matching `prepare_data.py`. `--data/--out/--seed` are added; seed is `42 + --seed`.
 2. Vocab 128256 (`NC.VOCAB`) in place of tiktoken GPT-2's 50257. `token_bytes` (validation BPB only) comes from the
    Marin tokenizer (`_marin_token_bytes`; BOS/EOS count 0 bytes). `import tiktoken` is removed.
-3. nanotb clock: `clock.init(args.out)` after `dist.init_process_group`, `clock.start()` after `t0`, `clock.stop()`
+3. FlashSWE clock: `clock.init(args.out)` after `dist.init_process_group`, `clock.start()` after `t0`, `clock.stop()`
    after `dt` (covering the `torch._foreach_lerp_` EMA update inside each clocked step); the loop breaks when the 900 s
    budget (= the tiny track's 15-minute cap) is spent.
 4. Saving: after the loop, the recipe's `# Final EMA evaluation` block copies the bias-corrected `ema_params` into

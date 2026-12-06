@@ -2,13 +2,13 @@
 
 12-layer dense adaptation of Thinking Machines Lab's Inkling 2 Mini executed with `loop_num_passes = 1` (no core recurrence: 3 prelude + 6 core + 3 coda = 12 logical layer visits per token), preserving 5:1 sliding-window (1,024) / full (32,768) causal per-document attention, 6:2 GQA (`head_dim = 64`), Q/K L2 norm clipping, 4-tap static and dynamic causal short convolutions, input-conditioned relative lag bias (`d_rel = 16`, `rel_extent = 1,024`, no RoPE), per-token attention sinks, sigmoid output gate, Block Attention Residuals (`block_size = 3`), and dense Softcapped SwiGLU (`inter = 672`).
 
-## Run with the Public `nanotb` Harness
+## Run with the Public FlashSWE Harness
 
 ```bash
-NANOTB_TRAIN_SECONDS=36000 NANOTB_WALL_SECONDS=38000 \
-    python -m nanotb.judge --mode train \
+FLASHSWE_TRAIN_SECONDS=36000 FLASHSWE_WALL_SECONDS=38000 \
+    python -m flashswe.judge --mode train \
     --submission baselines/arch/inkling_2_mini_p1 \
-    --data ./nanotb_data --out ./runs/inkling_2_mini_p1
+    --data ./flashswe_data --out ./runs/inkling_2_mini_p1
 ```
 
 ## Architecture Ablation Summary (`4,959` Steps, `16 x 32,768` Tokens/Step, `lr_mult = 1.0`)
@@ -26,4 +26,4 @@ See [`PORT.md`](PORT.md) for upstream sources, authorship, scaling choices, and 
 
 ## License
 
-MIT License (`Copyright (c) 2026 nanotb authors`; `NextTransformer` reference `Copyright (c) 2026 NextTransformer contributors`) and Apache License 2.0 (`thinkingmachines/Inkling-2-Mini`, Thinking Machines Lab, Inc.; `huggingface/transformers` `inkling2_loop`, `Copyright 2026 the HuggingFace Team`; see [`../../../LICENSES/Apache-2.0.txt`](../../../LICENSES/Apache-2.0.txt)).
+MIT License (`Copyright (c) 2026 FlashSWE authors`; `NextTransformer` reference `Copyright (c) 2026 NextTransformer contributors`) and Apache License 2.0 (`thinkingmachines/Inkling-2-Mini`, Thinking Machines Lab, Inc.; `huggingface/transformers` `inkling2_loop`, `Copyright 2026 the HuggingFace Team`; see [`../../../LICENSES/Apache-2.0.txt`](../../../LICENSES/Apache-2.0.txt)).

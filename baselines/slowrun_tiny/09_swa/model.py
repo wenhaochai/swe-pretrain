@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the slowrun tiny #9 port (SWA, qlabs-eng/slowrun e094217 tiny/train.py, 32K lock).
+"""FlashSWE scoring interface for the slowrun tiny #9 port (SWA, qlabs-eng/slowrun e094217 tiny/train.py, 32K lock).
 The model code is copied from orig_train.py; scoring always takes the recipe's own SDPA fallback path of flash_attn_func
 (full 32,768-token causal attention under RULE_32K.md, CPU-capable). Context = 32,768."""
 from dataclasses import dataclass
@@ -8,7 +8,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
 DEPTH, N_EMBD, N_HEAD = 16, 1024, 8
 MAX_SEQ_LEN = NC.CONTEXT_32K
@@ -178,7 +178,7 @@ class GPT(nn.Module):
 
     def _compute_window_sizes(self, config):
         pattern = config.window_pattern.upper()
-        long_w = short_w = config.sequence_len  # nanotb 32K lock: every window = 32,768
+        long_w = short_w = config.sequence_len  # FlashSWE 32K lock: every window = 32,768
         char_to_w = {"L": (long_w, 0), "S": (short_w, 0)}
         sizes = [char_to_w[pattern[i % len(pattern)]] for i in range(config.n_layer)]
         sizes[-1] = (long_w, 0)
@@ -200,7 +200,7 @@ class GPT(nn.Module):
             if i < self.encoder_layers:
                 skip_connections.append(x)
         x = norm(x)
-        if targets is None:  # nanotb scoring memory: head + softcap in row chunks (NC.chunked_logits)
+        if targets is None:  # FlashSWE scoring memory: head + softcap in row chunks (NC.chunked_logits)
             out = [NC.chunked_logits(x[b], lambda h: 15 * torch.tanh(self.lm_head(h)[..., :self.config.vocab_size].float() / 15))
                    for b in range(B)]
             return out[0][None] if B == 1 else torch.stack(out)

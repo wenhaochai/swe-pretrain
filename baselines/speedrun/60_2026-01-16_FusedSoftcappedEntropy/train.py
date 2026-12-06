@@ -17,15 +17,15 @@ import gc
 import numpy as np
 
 # -----------------------------------------------------------------------------
-# nanotb port (1)(3)(4): the judge runs `torchrun ... train.py --data D --out O --seed S`.
+# FlashSWE port (1)(3)(4): the judge runs `torchrun ... train.py --data D --out O --seed S`.
 import argparse as _argparse
-from nanotb import clock  # nanotb port (3): the judge's training clock
-import nanotb_common as NC  # nanotb port (1)(2)(4): nanotb data, vocab, checkpoint helpers
+from flashswe import clock  # FlashSWE port (3): the judge's training clock
+import flashswe_common as NC  # FlashSWE port (1)(2)(4): FlashSWE data, vocab, checkpoint helpers
 _nt_ap = _argparse.ArgumentParser()
 _nt_ap.add_argument("--data", required=True)
 _nt_ap.add_argument("--out", required=True)
 _nt_ap.add_argument("--seed", type=int, default=0)
-NANOTB_ARGS, _ = _nt_ap.parse_known_args()
+FLASHSWE_ARGS, _ = _nt_ap.parse_known_args()
 
 os.environ["PYTORCH_ALLOC_CONF"] = "expandable_segments:True"
 import torch
@@ -982,7 +982,7 @@ class Yarn(nn.Module):
         self.angular_freq = angular_freq
         # start with 0.1, inspired by 0.12 from @leloykun and learnable scalars used by @brendanh0gan https://x.com/hi_tysam/status/1879693583898591283
         self.attn_scale = 0.1
-        self.apply(3, 256)  # nanotb 32K lock: fix YaRN at 32,768 tokens (256 * 128) from step 0
+        self.apply(3, 256)  # FlashSWE 32K lock: fix YaRN at 32,768 tokens (256 * 128) from step 0
 
     def apply(self, old_window: int, new_window: int, alpha: int=1, beta: int=32):
         rotations = args.block_size * old_window * self.angular_freq / (2 * torch.pi)
@@ -1033,7 +1033,7 @@ class YarnPairedHead(nn.Module):
         self.angular_freq = angular_freq
         # start with 0.1, inspired by 0.12 from @leloykun and learnable scalars used by @brendanh0gan https://x.com/hi_tysam/status/1879693583898591283
         self.attn_scale = 0.1
-        self.apply(3, 256)  # nanotb 32K lock: fix YaRN at 32,768 tokens (256 * 128) from step 0
+        self.apply(3, 256)  # FlashSWE 32K lock: fix YaRN at 32,768 tokens (256 * 128) from step 0
 
     def apply(self, old_window: int, new_window: int, alpha: int=1, beta: int=32):
         rotations = args.block_size * old_window * self.angular_freq / (2 * torch.pi)
@@ -1061,7 +1061,7 @@ class AttnArgs:
     attn_gate_w: torch.Tensor
     ve_gate_w: torch.Tensor
 
-flash_attn_interface = get_kernel("kernels-community/flash-attn3", version=1).flash_attn_interface  # nanotb port (6): cached FA3 build for torch 2.10+cu128 (offline Hub)
+flash_attn_interface = get_kernel("kernels-community/flash-attn3", version=1).flash_attn_interface  # FlashSWE port (6): cached FA3 build for torch 2.10+cu128 (offline Hub)
 
 class CausalSelfAttention(nn.Module):
     def __init__(self, dim: int, head_dim: int, num_heads: int, layer_idx: int):
@@ -1175,7 +1175,7 @@ class PairedHeadCausalSelfAttention(nn.Module):
         # paired head correction
         seqlens = 2 * seqlens
         max_len = 2 * max_len
-        bm_size = 2 * bm_size  # nanotb 32K lock: paired heads double sequence length, so 2 * 32768 = full 32K causal window
+        bm_size = 2 * bm_size  # FlashSWE 32K lock: paired heads double sequence length, so 2 * 32768 = full 32K causal window
 
         y = flash_attn_interface.flash_attn_varlen_func(q[0], k[0], v[0], cu_seqlens_q=seqlens, cu_seqlens_k=seqlens,
                                                         max_seqlen_q=max_len, max_seqlen_k=max_len,
@@ -1621,7 +1621,7 @@ class GPT(nn.Module):
         long_bm = ws_long * args.block_size
         bm_sizes = [short_bm, short_bm, short_bm, long_bm, short_bm, short_bm, None, short_bm, short_bm, short_bm, long_bm]
         assert len(bm_sizes) == self.num_layers
-        key_offset = [i in (3, 10) for i in range(self.num_layers)]  # nanotb 32K lock: keep partial key offset on long-window layers (3, 10)
+        key_offset = [i in (3, 10) for i in range(self.num_layers)]  # FlashSWE 32K lock: keep partial key offset on long-window layers (3, 10)
 
         # weight-tied: use lm_head.weight for embedding lookup (or separate embed after split)
         if self.split_embed:
@@ -1682,7 +1682,7 @@ class GPT(nn.Module):
             losses = FusedSoftcappedCrossEntropy.apply(logits.view(-1, logits.size(-1)), target_seq, mtp_weights)
             loss = losses.sum()
         else:
-            # nanotb port (6): slab eval CE over 16384 rows so [262144, 128256] fp32 logits (134.5 GB) are never materialized at once
+            # FlashSWE port (6): slab eval CE over 16384 rows so [262144, 128256] fp32 logits (134.5 GB) are never materialized at once
             x_flat = x.view(-1, x.size(-1))
             loss_sum = x.new_zeros((), dtype=torch.float32)
             for _a in range(0, x_flat.size(0), 16384):
@@ -1695,8 +1695,8 @@ class GPT(nn.Module):
 # -----------------------------------------------------------------------------
 # Distributed data loader
 
-BOS_ID = NC.BOS  # nanotb port (1): Marin <|begin_of_text|> 128000 in place of GPT-2's 50256
-NANOTB_CHUNK_LEN = NC.CONTEXT_32K  # nanotb 32K lock: split sessions > 32,768 into <= 32,768 chunks, no token dropped
+BOS_ID = NC.BOS  # FlashSWE port (1): Marin <|begin_of_text|> 128000 in place of GPT-2's 50256
+FLASHSWE_CHUNK_LEN = NC.CONTEXT_32K  # FlashSWE 32K lock: split sessions > 32,768 into <= 32,768 chunks, no token dropped
 
 class _MemmapTokens:
     """Memory-mapped uint32 tokens.bin (Marin IDs < 128256 < 2**31, read as int32) returning CPU torch.int32 slices."""
@@ -1712,7 +1712,7 @@ class _MemmapTokens:
     def __getitem__(self, sl):
         return torch.from_numpy(np.array(self._mm[sl], dtype=np.int32, copy=True))
 
-def _nanotb_shards(spec: str):
+def _flashswe_shards(spec: str):
     _, data, split = spec.split(":", 2)
     return [(data, split)]
 
@@ -1721,11 +1721,11 @@ def _load_data_shard(spec_item):
     return _MemmapTokens(os.path.join(data, split, "tokens.bin")), NC.load_offsets(data, split)
 
 class BOSFinder:
-    # nanotb 32K lock: sessions > 32,768 split into <= 32,768 chunks via offsets.npy; matches BOSFinder.next_batch verbatim.
+    # FlashSWE 32K lock: sessions > 32,768 split into <= 32,768 chunks via offsets.npy; matches BOSFinder.next_batch verbatim.
     def __init__(self, shard_data, world_size: int = 1, quickload: bool = False):
         self.tokens, offsets = shard_data
         self.size = self.tokens.numel()
-        self.chunks = NC.chunk_offsets(offsets, NANOTB_CHUNK_LEN)
+        self.chunks = NC.chunk_offsets(offsets, FLASHSWE_CHUNK_LEN)
         self.i = 0
         self.world_size = world_size
 
@@ -1783,11 +1783,11 @@ def distributed_data_generator(filename_pattern: str, num_tokens: int, max_seq_l
     assert num_tokens % (world_size * grad_accum_steps) == 0, "Batch size must be divisible by world size"
     num_tokens = num_tokens // grad_accum_steps
 
-    files = _nanotb_shards(filename_pattern)
+    files = _flashswe_shards(filename_pattern)
     if not files:
         raise FileNotFoundError(f"No files found for pattern: {filename_pattern}")
 
-    file_iter = cycle(files)  # nanotb port (7): wrap around if multi-epoch is ever needed
+    file_iter = cycle(files)  # FlashSWE port (7): wrap around if multi-epoch is ever needed
     shard_data = _load_data_shard(next(file_iter))
     tokens = shard_data[0]
     if align_to_bos:
@@ -1863,7 +1863,7 @@ def get_bs(step: int):
     return args.train_bs_schedule[bs_idx]
 
 def get_ws(step: int):
-    # nanotb 32K lock: both short and long windows are fixed at 32,768 tokens (256 * 128) from step 0
+    # FlashSWE 32K lock: both short and long windows are fixed at 32,768 tokens (256 * 128) from step 0
     if step >= args.num_scheduled_iterations:
         return args.ws_final, args.ws_final
     x = step / args.num_scheduled_iterations
@@ -2073,15 +2073,15 @@ class TrainingManager():
 
 @dataclass
 class Hyperparameters:
-    # data (nanotb port (1))
-    train_files: str = f"nanotb:{NANOTB_ARGS.data}:train"
-    val_files: str = f"nanotb:{NANOTB_ARGS.data}:dev"
+    # data (FlashSWE port (1))
+    train_files: str = f"flashswe:{FLASHSWE_ARGS.data}:train"
+    val_files: str = f"flashswe:{FLASHSWE_ARGS.data}:dev"
     val_tokens: int = 10485760 # how many tokens of validation data? it's important to keep this fixed for consistent comparisons
-    # batch sizes (nanotb 32K lock: (0.5, 1.0, 1.5)x 32K/GPU -> (1, 1, 2)x 32,768/GPU)
+    # batch sizes (FlashSWE 32K lock: (0.5, 1.0, 1.5)x 32K/GPU -> (1, 1, 2)x 32,768/GPU)
     train_bs_schedule: tuple = (1 * 32768 * 8, 1 * 32768 * 8, 2 * 32768 * 8)
     train_bs_extension: int = 2 * 32768 * 8
-    train_max_seq_len: int = 32768  # nanotb 32K lock (was 128 * 16 = 2048)
-    val_batch_size: int = 32768 * 8  # nanotb 32K lock: 1x 32,768/GPU (40 steps over 10,485,760 dev tokens)
+    train_max_seq_len: int = 32768  # FlashSWE 32K lock (was 128 * 16 = 2048)
+    val_batch_size: int = 32768 * 8  # FlashSWE 32K lock: 1x 32,768/GPU (40 steps over 10,485,760 dev tokens)
     # optimization
     num_scheduled_iterations: int = 1735  # number of steps to complete lr and ws schedule
     num_extension_iterations: int = 40  # number of steps to continue training at final lr and ws
@@ -2091,8 +2091,8 @@ class Hyperparameters:
     # evaluation and logging
     run_id: str = f"{uuid.uuid4()}"
     val_loss_every: int = 250  # every how many steps to evaluate val loss? 0 for only at the end
-    save_checkpoint: bool = True  # nanotb port (4): save final weights to --out
-    # attention masking (nanotb 32K lock: 256 * 128 = 32,768 everywhere from step 0)
+    save_checkpoint: bool = True  # FlashSWE port (4): save final weights to --out
+    # attention masking (FlashSWE 32K lock: 256 * 128 = 32,768 everywhere from step 0)
     block_size: int = 128
     ws_schedule: tuple = (256, 256, 256)
     ws_final: int = 256
@@ -2109,7 +2109,7 @@ assert torch.cuda.is_available()
 device = torch.device("cuda", int(os.environ["LOCAL_RANK"]))
 torch.cuda.set_device(device)
 dist.init_process_group(backend="nccl", device_id=device)
-clock.init(NANOTB_ARGS.out)  # nanotb port (3): after init_process_group so clock.jsonl records world_size 8
+clock.init(FLASHSWE_ARGS.out)  # FlashSWE port (3): after init_process_group so clock.jsonl records world_size 8
 dist.barrier()
 master_process = (rank == 0) # this process will do logging, checkpointing etc.
 
@@ -2141,12 +2141,12 @@ def nvidia_smi():
 print0(nvidia_smi())
 print0("="*100)
 
-if NANOTB_ARGS.seed:
-    torch.manual_seed(NANOTB_ARGS.seed)
-    torch.cuda.manual_seed_all(NANOTB_ARGS.seed)
+if FLASHSWE_ARGS.seed:
+    torch.manual_seed(FLASHSWE_ARGS.seed)
+    torch.cuda.manual_seed_all(FLASHSWE_ARGS.seed)
 
 model: nn.Module = GPT(
-    vocab_size=NC.VOCAB,  # nanotb port (2): Marin vocab 128256 (already a multiple of 128)
+    vocab_size=NC.VOCAB,  # FlashSWE port (2): Marin vocab 128256 (already a multiple of 128)
     num_layers=11,
     num_heads=6,
     head_dim=128,
@@ -2207,13 +2207,13 @@ train_loader = distributed_data_generator(args.train_files, args.train_bs_schedu
 
 gc.collect()
 
-def _nanotb_save(val_loss_val):
+def _flashswe_save(val_loss_val):
     if master_process:
         _m = model._orig_mod if hasattr(model, "_orig_mod") else model
         sd = NC.strip_prefix(_m.state_dict())
         fa = training_manager.get_forward_args()
         meta = dict(
-            recipe="modded-nanogpt track_1_short 2026-01-16_FusedSoftcappedEntropy (record #60), nanotb 32K port",
+            recipe="modded-nanogpt track_1_short 2026-01-16_FusedSoftcappedEntropy (record #60), FlashSWE 32K port",
             vocab_size=NC.VOCAB, num_layers=_m.num_layers, num_heads=6, head_dim=128, model_dim=768,
             world_size=world_size, split_embed=bool(_m.split_embed),
             ws_short=int(fa.ws_short * args.block_size), ws_long=int(fa.ws_long * args.block_size),
@@ -2223,7 +2223,7 @@ def _nanotb_save(val_loss_val):
             dtypes={k: str(v.dtype).replace("torch.", "") for k, v in sd.items()},
             steps=clock.steps(), train_seconds=clock.total(), val_loss=float(val_loss_val),
         )
-        NC.save_ckpt(NANOTB_ARGS.out, sd, meta, NC.data_tokenizer(NANOTB_ARGS.data))
+        NC.save_ckpt(FLASHSWE_ARGS.out, sd, meta, NC.data_tokenizer(FLASHSWE_ARGS.data))
     dist.barrier()
 
 training_time_ms = 0
@@ -2264,12 +2264,12 @@ for step in range(train_steps + 1):
 
     if last_step:
         if args.save_checkpoint:
-            _nanotb_save(val_loss)  # nanotb port (4): final weights to --out
+            _flashswe_save(val_loss)  # FlashSWE port (4): final weights to --out
         # the last step only has the validation loop, so break to avoid training
         break
 
     # --------------- TRAINING SECTION -----------------
-    clock.start()  # nanotb port (3)
+    clock.start()  # FlashSWE port (3)
     _micro_losses = []
     _micro_tokens = []
     for idx in range(grad_accum_steps):
@@ -2283,7 +2283,7 @@ for step in range(train_steps + 1):
         _micro_tokens.append(targets.numel())
         (_loss / grad_accum_steps).backward()
     training_manager.step_optimizers(step)
-    if not clock.stop():  # nanotb port (3)
+    if not clock.stop():  # FlashSWE port (3)
         _budget_done = True
     _mtp_w = training_manager.mtp_weights.float()
     _mtp_k = torch.arange(_mtp_w.numel(), device=_mtp_w.device, dtype=torch.float32)
@@ -2294,15 +2294,15 @@ for step in range(train_steps + 1):
     approx_training_time_ms = training_time_ms + 1000 * (time.perf_counter() - t0)
     print0(f"step:{step+1}/{train_steps} train_time:{approx_training_time_ms:.0f}ms step_avg:{approx_training_time_ms/(step + 1):.2f}ms", console=True)
 
-if _train_curve:  # nanotb port (9): average nats/token across ranks and write <out>/train_curve.jsonl
+if _train_curve:  # FlashSWE port (9): average nats/token across ranks and write <out>/train_curve.jsonl
     _curve_losses = torch.stack([_l.float() for _, _, _l in _train_curve])
     dist.all_reduce(_curve_losses, op=dist.ReduceOp.AVG)
     if master_process:
-        _curve_path = os.path.join(NANOTB_ARGS.out, "train_curve.jsonl")
+        _curve_path = os.path.join(FLASHSWE_ARGS.out, "train_curve.jsonl")
         if os.path.exists(_curve_path):
             os.remove(_curve_path)
         for (_s, _ts, _), _l in zip(_train_curve, _curve_losses.tolist()):
-            NC.log_train_point(NANOTB_ARGS.out, _s, _l, _ts)
+            NC.log_train_point(FLASHSWE_ARGS.out, _s, _l, _ts)
 
 print0(f"peak memory allocated: {torch.cuda.max_memory_allocated() // 1024 // 1024} MiB "
        f"reserved: {torch.cuda.max_memory_reserved() // 1024 // 1024} MiB", console=True)

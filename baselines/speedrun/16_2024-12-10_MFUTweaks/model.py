@@ -1,4 +1,4 @@
-"""nanotb scoring interface for the speedrun #16 port (2024-12-10_MFUTweaks).
+"""FlashSWE scoring interface for the speedrun #16 port (2024-12-10_MFUTweaks).
 The model classes are copied from orig_train.py (logged in
 records/track_1_short/2024-12-10_MFUTweaks/04df8c70-2462-4b6c-9e49-c7589b321a81.txt, identical to
 commit b6e0ae8:train_gpt2.py); the only change in the copy is replacing flex_attention(..., block_mask)
@@ -10,9 +10,9 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-import nanotb_common as NC
+import flashswe_common as NC
 
-CONTEXT = 32768  # nanotb 32K lock
+CONTEXT = 32768  # FlashSWE 32K lock
 
 
 def norm(x):
@@ -41,7 +41,7 @@ class Rotary(torch.nn.Module):
         seq_len = x.shape[1]
         if seq_len != self.seq_len_cached:
             t = torch.arange(seq_len, device=x.device, dtype=torch.float32)
-            freqs = torch.outer(t, self.inv_freq.float())  # nanotb: match torch.compile Triton fp32 outer before cos/sin
+            freqs = torch.outer(t, self.inv_freq.float())  # FlashSWE: match torch.compile Triton fp32 outer before cos/sin
             self.seq_len_cached = seq_len
             self.cos_cached = freqs.cos().bfloat16()
             self.sin_cached = freqs.sin().bfloat16()

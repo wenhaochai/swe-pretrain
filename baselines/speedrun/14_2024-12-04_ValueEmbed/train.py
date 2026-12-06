@@ -18,8 +18,8 @@ from torch.nn.parallel import DistributedDataParallel as DDP
 # Use of FlexAttention contributed by @KoszarskyB
 from torch.nn.attention.flex_attention import flex_attention, create_block_mask
 import argparse
-from nanotb import clock  # nanotb port change (3): the judge's training clock
-import nanotb_common as NC  # nanotb port changes (1), (4): nanotb data files, checkpoint saving
+from flashswe import clock  # FlashSWE port change (3): the judge's training clock
+import flashswe_common as NC  # FlashSWE port changes (1), (4): FlashSWE data files, checkpoint saving
 flex_attention = torch.compile(flex_attention, dynamic=False)
 create_block_mask = torch.compile(create_block_mask, dynamic=False)
 
@@ -254,7 +254,7 @@ class GPT(nn.Module):
 
     def forward(self, idx, target, attn_blocksize):
 
-        docs = (idx == NC.BOS).cumsum(0)  # nanotb port change (1): sessions start with BOS 128000
+        docs = (idx == NC.BOS).cumsum(0)  # FlashSWE port change (1): sessions start with BOS 128000
         def document_causal_mask(b, h, q_idx, kv_idx):
           causal_mask = q_idx >= kv_idx
           document_mask = docs[q_idx] == docs[kv_idx]
@@ -292,7 +292,7 @@ class GPT(nn.Module):
 # Our own simple Distributed Data Loader
 
 def _peek_data_shard(filename):
-    # nanotb port change (1): a nanotb split dir (tokens.bin, uint32 Marin ids, no header) is one shard
+    # FlashSWE port change (1): a FlashSWE split dir (tokens.bin, uint32 Marin ids, no header) is one shard
     if os.path.isdir(filename):
         return len(NC.load_tokens(os.path.dirname(filename), os.path.basename(filename)))
     # only reads the header, returns header data
@@ -310,7 +310,7 @@ def _peek_data_shard(filename):
     return ntok # for now just return the number of tokens
 
 def _load_data_shard(filename):
-    if os.path.isdir(filename):  # nanotb port change (1): memory-mapped tokens.bin of the split
+    if os.path.isdir(filename):  # FlashSWE port change (1): memory-mapped tokens.bin of the split
         return NC.load_tokens(os.path.dirname(filename), os.path.basename(filename))
     with open(filename, "rb") as f:
         # first read the header, which is 256 int32 integers (4 bytes each)
@@ -373,8 +373,8 @@ class Hyperparameters:
     input_bin : str = 'data/fineweb10B/fineweb_train_*.bin' # input .bin to train on
     input_val_bin : str = 'data/fineweb10B/fineweb_val_*.bin' # input .bin to eval validation loss on
     # optimization hyperparams
-    batch_size : int = 16 # nanotb 32K lock: 16 x 32768 = 524,288 tokens/step, matching 8 x 65536 (was 8)
-    sequence_length : int = 32*1024 # nanotb 32K lock (was 64*1024)
+    batch_size : int = 16 # FlashSWE 32K lock: 16 x 32768 = 524,288 tokens/step, matching 8 x 65536 (was 8)
+    sequence_length : int = 32*1024 # FlashSWE 32K lock (was 64*1024)
     num_iterations : int = 1530 # number of iterations to run
     warmup_iters : int = 0
     cooldown_iters : int = 600 # number of iterations of linear warmup/cooldown for triangular or trapezoidal schedule
@@ -384,7 +384,7 @@ class Hyperparameters:
     val_tokens : int = 10485760 # how many tokens of validation data? it's important to keep this fixed for consistent comparisons
     save_every : int = 0 # every how many steps to save the checkpoint? 0 for only at the end
 args = Hyperparameters()
-# nanotb port change (1): the judge passes --data/--out/--seed; every hyperparameter above stays the record's
+# FlashSWE port change (1): the judge passes --data/--out/--seed; every hyperparameter above stays the record's
 _ap = argparse.ArgumentParser()
 _ap.add_argument("--data", required=True)
 _ap.add_argument("--out", required=True)
@@ -403,7 +403,7 @@ device = f'cuda:{ddp_local_rank}'
 torch.cuda.set_device(device)
 print(f"using device: {device}")
 master_process = (ddp_rank == 0) # this process will do logging, checkpointing etc.
-clock.init(_nt.out)  # nanotb: after init_process_group, so the clock header records the world size
+clock.init(_nt.out)  # FlashSWE: after init_process_group, so the clock header records the world size
 
 # begin logging
 logfile = None
@@ -450,7 +450,7 @@ x, y = train_loader.next_batch()
 
 # there are only 50257 unique GPT-2 tokens; we extend to nearest multiple of 128 for efficiency. suggested to me by @Grad62304977.
 # this originates from Karpathy's experiments.
-num_vocab = NC.VOCAB  # nanotb port change (2): Marin vocab 128256 (already a multiple of 128)
+num_vocab = NC.VOCAB  # FlashSWE port change (2): Marin vocab 128256 (already a multiple of 128)
 model = GPT(GPTConfig(vocab_size=num_vocab, n_layer=12, n_head=6, n_embd=768))
 model = model.cuda().bfloat16()
 for m in model.modules():
@@ -488,7 +488,7 @@ def get_lr(it):
 schedulers = [torch.optim.lr_scheduler.LambdaLR(opt, get_lr) for opt in optimizers]
 
 # Start training loop
-_train_curve = []  # nanotb training-loss log (9): (step, train_seconds, gpu_loss) per step on rank 0
+_train_curve = []  # FlashSWE training-loss log (9): (step, train_seconds, gpu_loss) per step on rank 0
 training_time_ms = 0
 # start the clock
 torch.cuda.synchronize()
@@ -504,7 +504,7 @@ for step in range(args.num_iterations + 1):
         t0 = time.time()
     timed_steps = float('nan') if step <= 11 else (step - 10) + 1 # <= 11 to avoid bug in val
 
-    # nanotb 32K lock (8): attention window fixed at 32,768 tokens from step 0 (was 64 -> 1792 warmup)
+    # FlashSWE 32K lock (8): attention window fixed at 32,768 tokens from step 0 (was 64 -> 1792 warmup)
     attn_blocksize = torch.tensor(args.sequence_length, dtype=torch.int, device='cuda')
 
     # once in a while evaluate the validation dataset
@@ -533,7 +533,7 @@ for step in range(args.num_iterations + 1):
         torch.cuda.synchronize()
         training_time_ms += 1000 * (time.time() - t0)
         # save the state of the training process
-        # nanotb port change (4): save the final weights to --out
+        # FlashSWE port change (4): save the final weights to --out
         NC.save_ckpt(_nt.out, NC.strip_prefix(raw_model.state_dict()),
                      dict(gpt_config=dict(vocab_size=num_vocab, n_layer=12, n_head=6, n_embd=768),
                           steps=clock.steps(), train_seconds=clock.total()), NC.data_tokenizer(_nt.data))
@@ -583,10 +583,10 @@ for step in range(args.num_iterations + 1):
     #dist.all_reduce(train_loss, op=dist.ReduceOp.AVG) # all-reducing the training loss would be more correct in terms of logging, but slower
     approx_time = training_time_ms + 1000 * (time.time() - t0)
     print0(f"step:{step+1}/{args.num_iterations} train_loss:{train_loss.item():.4f} train_time:{approx_time:.0f}ms step_avg:{approx_time/timed_steps:.2f}ms")
-    if not go:  # nanotb clock budget spent
+    if not go:  # FlashSWE clock budget spent
         args.num_iterations = step + 1  # run last_step validation and save on next iteration
 
-if master_process and _train_curve:  # nanotb training-loss log (9): write <out>/train_curve.jsonl after clocked loop
+if master_process and _train_curve:  # FlashSWE training-loss log (9): write <out>/train_curve.jsonl after clocked loop
     _curve_path = os.path.join(_nt.out, "train_curve.jsonl")
     if os.path.exists(_curve_path):
         os.remove(_curve_path)

@@ -1,4 +1,4 @@
-# Speedrun #17: 2024-12-17_SparsifyEmbeds (Sparsify value embeddings, improve rotary embeddings, drop an attn layer, 3.57 min), nanotb port (32K context lock)
+# Speedrun #17: 2024-12-17_SparsifyEmbeds (Sparsify value embeddings, improve rotary embeddings, drop an attn layer, 3.57 min), FlashSWE port (32K context lock)
 
 - Record: Sparsify value embeddings, improve rotary embeddings, drop an attn layer (`2024-12-17_SparsifyEmbeds`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #17 (3.57 minutes)
@@ -26,14 +26,14 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a nanotb split dir (`Path.is_dir()`) and memory-map its
+1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a FlashSWE split dir (`Path.is_dir()`) and memory-map its
    `tokens.bin` (uint32 Marin ids) as one shard; `DistributedDataLoader` handles directory paths directly and converts
    numpy uint32 slices via int64 to `torch.int32`/`torch.int64` on CUDA. Document boundaries use `inputs == NC.BOS`
    (128000) in place of `inputs == 50256`. `argparse` for `--data/--out/--seed` is added after `Hyperparameters()`
    (`--seed` accepted and unused: the record is unseeded).
 2. Vocab 128256 (`NC.VOCAB`) in place of 50257 (`vocab_size_next_multiple_of(128)` yields 128256 for `lm_head`; `embed`
    and all 3 `ValueEmbedding` tables also have 128256 rows).
-3. nanotb clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
+3. FlashSWE clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
    `TRAINING SECTION`. If the budget is spent early, `args.num_iterations = step + 1` triggers final validation and save
    on the next pass.
 4. Saving: at `last_step` (where `torch.save` was commented out in `orig_train.py`), rank 0 writes `NC.save_ckpt(_nt.out, ...)`.

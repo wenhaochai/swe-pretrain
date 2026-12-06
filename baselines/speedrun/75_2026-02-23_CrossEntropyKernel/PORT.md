@@ -1,4 +1,4 @@
-# Speedrun #75: 2026-02-23_CrossEntropyKernel, nanotb 32K port
+# Speedrun #75: 2026-02-23_CrossEntropyKernel, FlashSWE 32K port
 
 - Record: Cross Entropy Kernel Optimizations (`2026-02-23_CrossEntropyKernel`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #75 (1.453 minutes)
@@ -26,10 +26,10 @@
    - `GPT(vocab_size=128256)` sizes `lm_head`, `embed`, and `value_embeds` (`5 * 128256 * 768`).
    - `Hyperparameters.bigram_vocab_size` resized from `50304 * 5` (`251,520`) to `128256 * 5` (`641,280`), preserving the recipe's `5 * vocab_size` ratio and 8-GPU sharding divisibility (`80,160` rows/rank).
    - `triton_kernels.py` is unchanged (its Triton CE kernels take `n_cols` dynamically from `logits.shape` and already use `int64` row pointers).
-3. nanotb clock (`train.py`).
+3. FlashSWE clock (`train.py`).
    - `clock.init(--out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step in the training section. Compile/kernel warmup (whose weight and optimizer updates are reset to `initial_state`) and validation stay outside the clock.
-4. Saving (`train.py`, `_nanotb_save`).
-   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `nanotb_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt`, `config.json` (architecture, YaRN state, dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
+4. Saving (`train.py`, `_flashswe_save`).
+   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `flashswe_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt`, `config.json` (architecture, YaRN state, dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
 5. `model.py` (scoring interface).
    - Plain-PyTorch transcription of `GPT.forward` in eval mode (`self.training == False`), including the 2-lane partitioned hyperconnections from layer 7 onward, shifted value embeddings on layers `[1, 2, 8, 9, 10]` (with `[x[:6], ve[:6]]` gating on non-paired layers and `x[:12]` gating on paired layers), right-padded per-segment causal SDPA (`NC.doc_causal_sdpa` over `NC.pack_chunk_doc_splits`, isolating `BOS` and post-`EOS` document boundaries while keeping SDPA shape/strides/backend invariant on `causal_check`), plain bf16 `relu(x @ W1^T)^2 @ W2`, and `NC.chunked_logits` + `ids[0][None]` batch-1 return to avoid duplicating 16.8 GB fp32 logits. `context = 32768`, `bos_id = 128000`.
 6. Compatibility (`train.py`).
@@ -49,7 +49,7 @@
      - Total tokens over 1490 steps: `395,837,440 -> 527,695,872` (+33.31%).
    - Scoring `model.py` sets `CONTEXT = 32768`.
 9. Training-loss log (`train.py`, `docs/PORTING_32K.md`).
-   - Each step keeps the detached training loss (normalized by total MTP target weight to nats/token) on GPU with `(clock.steps(), clock.total())` recorded right after `clock.stop()`. After the clocked loop ends, losses are averaged across all 8 ranks (`dist.all_reduce(..., AVG)`) and rank 0 writes `<out>/train_curve.jsonl` via `nanotb_common.log_train_point`.
+   - Each step keeps the detached training loss (normalized by total MTP target weight to nats/token) on GPU with `(clock.steps(), clock.total())` recorded right after `clock.stop()`. After the clocked loop ends, losses are averaged across all 8 ranks (`dist.all_reduce(..., AVG)`) and rank 0 writes `<out>/train_curve.jsonl` via `flashswe_common.log_train_point`.
 
 ## Upstream MIT License Notice
 
