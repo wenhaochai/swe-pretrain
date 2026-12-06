@@ -1,4 +1,4 @@
-# Speedrun #85: 2026-05-27-MuddGatedAndDC, FlashSWE 32K port
+# Speedrun #85: 2026-05-27-MuddGatedAndDC, SWE-PreTrain 32K port
 
 - Record: MUDD gates and Lightweight Dynamically Composable MHA (`2026-05-27-MuddGatedAndDC`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #85 (1.271 minutes)
@@ -26,12 +26,12 @@
    - `GPT(vocab_size=128256)` sizes `lm_head`, `embed`, and `value_embeds` (`5 * 128256 * 768`).
    - `Hyperparameters.bigram_vocab_size` resized proportionally from `50304 * 15 // 2` (`377,280`) to `128256 * 15 // 2` (`961,920`, 120,240 rows/rank across 8 GPUs, `bigram_dim = 768`).
    - `triton_kernels.py`: `CE_KERNEL_VOCAB_SIZE` resized from `50304` to `128256`.
-3. FlashSWE clock (`train.py`).
+3. SWE-PreTrain clock (`train.py`).
    - `clock.init(--out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step in the training section (1,290 clocked steps). Compile/kernel warmup (whose weight and optimizer updates are reset to `initial_state`) and validation stay outside the clock.
-4. Saving (`train.py`, `_flashswe_save`).
-   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `flashswe_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt` (including the `bigram_sign_table` buffer), `config.json` (architecture, bigram config, YaRN state, dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
+4. Saving (`train.py`, `_swe_pretrain_save`).
+   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `swe_pretrain_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt` (including the `bigram_sign_table` buffer), `config.json` (architecture, bigram config, YaRN state, dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
 5. `model.py` (scoring interface).
-   - Plain-PyTorch transcription of `GPT.forward` in eval mode (`self.training == False`), including MUDD skip connections, pre/post MUDD gates, gated XSA (`F.normalize(..., eps=1e-4)`), plain-PyTorch layer-10 post-only no-DD DC correction (`_dc_postonly_corr_add_base`, `DC_WINDOW = 112`, respecting causal per-document `doc_start` bounds on fixed 64-token query blocks), right-padded per-segment causal SDPA (`NC.doc_causal_sdpa` over `NC.pack_chunk_doc_splits`, isolating `BOS` and post-`EOS` document boundaries while keeping SDPA shape/strides/backend invariant on `causal_check`), paired-head RoPE and interleaving on `[0, 2, 5, 9]`, partial key offset on `[3, 10]`, sign-trick bigram embeddings, bf16 `relu(x @ W1^T)^2 @ W2`, and row-chunked `lm_head + softcap` via `flashswe_common.chunked_logits` (with zero-copy `[None]` batch view for `B = 1`). `context = 32768`, `bos_id = 128000`.
+   - Plain-PyTorch transcription of `GPT.forward` in eval mode (`self.training == False`), including MUDD skip connections, pre/post MUDD gates, gated XSA (`F.normalize(..., eps=1e-4)`), plain-PyTorch layer-10 post-only no-DD DC correction (`_dc_postonly_corr_add_base`, `DC_WINDOW = 112`, respecting causal per-document `doc_start` bounds on fixed 64-token query blocks), right-padded per-segment causal SDPA (`NC.doc_causal_sdpa` over `NC.pack_chunk_doc_splits`, isolating `BOS` and post-`EOS` document boundaries while keeping SDPA shape/strides/backend invariant on `causal_check`), paired-head RoPE and interleaving on `[0, 2, 5, 9]`, partial key offset on `[3, 10]`, sign-trick bigram embeddings, bf16 `relu(x @ W1^T)^2 @ W2`, and row-chunked `lm_head + softcap` via `swe_pretrain_common.chunked_logits` (with zero-copy `[None]` batch view for `B = 1`). `context = 32768`, `bos_id = 128000`.
 6. Compatibility (`train.py`, `triton_kernels.py`), no change of the algorithm; `dc_triton_kernels.py` is unchanged.
    - Uses `get_kernel("kernels-community/flash-attn3", version=1).flash_attn_interface` directly from the offline HF cache.
    - `triton_kernels.py`: disables the 250.5 KB shared-memory sigmoid cache (`> 227 KB` H100 per-block cap) and recomputes the identical bf16 sigmoid value from `logits`, uses `int64_t` row offsets, resolves `CUDA_HOME` / `/usr/local/cuda-12.8/include`, and drops unused `logits` from `save_for_backward`.
@@ -51,7 +51,7 @@
      - Total across 1,290 steps: `340,131,840 -> 453,509,120` tokens (**1.3333x**, +33.33%).
    - Scoring `model.py` sets `CONTEXT = 32768`.
 9. Training-loss log (`docs/PORTING_32K.md`).
-   - Each clocked step records its detached GPU training loss (nats/token) and `clock.total()` after `clock.stop()`; after the training loop ends, losses are all-reduced (`AVG` across 8 ranks) and rank 0 writes all 1,290 steps to `<out>/train_curve.jsonl` via `flashswe_common.log_train_point`.
+   - Each clocked step records its detached GPU training loss (nats/token) and `clock.total()` after `clock.stop()`; after the training loop ends, losses are all-reduced (`AVG` across 8 ranks) and rank 0 writes all 1,290 steps to `<out>/train_curve.jsonl` via `swe_pretrain_common.log_train_point`.
 
 Optional upstream `--run_evals` (`evals.hellaswag`) remains `False` by default and is not bundled in this port.
 

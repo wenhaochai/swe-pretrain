@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #17 port (2024-12-17_SparsifyEmbeds).
+"""SWE-PreTrain scoring interface for the speedrun #17 port (2024-12-17_SparsifyEmbeds).
 The model classes are copied from orig_train.py (logged in
 records/track_1_short/2024-12-17_SparsifyEmbeds/165384d5-5a41-4fba-9b79-8ecc372616ea.txt);
 the only change in the copy is replacing flex_attention(..., block_mask) with
@@ -10,9 +10,9 @@ import torch
 from torch import Tensor, nn
 import torch.nn.functional as F
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
-CONTEXT = 32768  # FlashSWE 32K lock
+CONTEXT = 32768  # SWE-PreTrain 32K lock
 
 
 def norm(x):

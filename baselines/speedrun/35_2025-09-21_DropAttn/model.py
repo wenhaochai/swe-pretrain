@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #35 port (2025-09-21_DropAttn) under the 32K lock.
+"""SWE-PreTrain scoring interface for the speedrun #35 port (2025-09-21_DropAttn) under the 32K lock.
 
 The model classes are copied from orig_train.py (logged in records/track_1_short/2025-09-21_DropAttn/
 01fc4a96-f2a0-47a1-8a6a-c7d10bac99fe.txt). Layer 0 drops both attention and MLP (blocks loop starts at i = 1, and
@@ -12,7 +12,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
 CONTEXT = 32768
 BLOCK_SIZE = 128
@@ -187,7 +187,7 @@ class GPT(nn.Module):
 
 def _build_doc_mask(idx: Tensor, window: int = CONTEXT) -> Tensor:
     T = idx.numel()
-    docs = NC.pack_chunk_doc_ids(idx)  # FlashSWE: break on BOS (128000) and after EOS (128001)
+    docs = NC.pack_chunk_doc_ids(idx)  # SWE-PreTrain: break on BOS (128000) and after EOS (128001)
     q_idx = torch.arange(T, device=idx.device)[:, None]
     kv_idx = torch.arange(T, device=idx.device)[None, :]
     return (q_idx >= kv_idx) & (docs[q_idx] == docs[kv_idx]) & (q_idx - kv_idx <= window)

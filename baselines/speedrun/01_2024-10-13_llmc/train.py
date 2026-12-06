@@ -37,8 +37,8 @@ from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.distributed import init_process_group, destroy_process_group
 from torch.distributed.optim import ZeroRedundancyOptimizer
 import torch.distributed as dist
-from flashswe import clock  # FlashSWE: training clock
-import flashswe_common as NC  # FlashSWE: data files, checkpoint saving, clock resume
+from swe_pretrain import clock  # SWE-PreTrain: training clock
+import swe_pretrain_common as NC  # SWE-PreTrain: data files, checkpoint saving, clock resume
 
 # -----------------------------------------------------------------------------
 # PyTorch nn.Module definitions for the GPT-2 model
@@ -49,7 +49,7 @@ class NewGELU(nn.Module):
         return 0.5 * input * (1.0 + torch.tanh(math.sqrt(2.0 / math.pi) * (input + 0.044715 * torch.pow(input, 3.0))))
 
 # using a global to toggle flash-attention
-FLASH = 1  # FlashSWE port: --flash 1 as in pyrun_gpt2_124M.sh
+FLASH = 1  # SWE-PreTrain port: --flash 1 as in pyrun_gpt2_124M.sh
 
 class CausalSelfAttention(nn.Module):
 
@@ -64,7 +64,7 @@ class CausalSelfAttention(nn.Module):
         # regularization
         self.n_head = config.n_head
         self.n_embd = config.n_embd
-        # FlashSWE compat (6) / 32K lock (8): at block_size=32768, 12 dense fp32 tril buffers would take 48 GiB;
+        # SWE-PreTrain compat (6) / 32K lock (8): at block_size=32768, 12 dense fp32 tril buffers would take 48 GiB;
         # FLASH=1 uses F.scaled_dot_product_attention(is_causal=True) and never reads self.bias.
         if not FLASH:
             self.register_buffer("bias", torch.tril(torch.ones(config.block_size, config.block_size))
@@ -309,7 +309,7 @@ class GPT(nn.Module):
 # Our own simple Distributed Data Loader
 
 def _peek_data_shard(filename):
-    # FlashSWE port change (1): a FlashSWE split dir (tokens.bin, uint32 Marin ids, no header) is one shard
+    # SWE-PreTrain port change (1): a SWE-PreTrain split dir (tokens.bin, uint32 Marin ids, no header) is one shard
     if os.path.isdir(filename):
         return len(NC.load_tokens(os.path.dirname(filename), os.path.basename(filename)))
     # only reads the header, returns header data
@@ -327,7 +327,7 @@ def _peek_data_shard(filename):
     return ntok # for now just return the number of tokens
 
 def _load_data_shard(filename):
-    if os.path.isdir(filename):  # FlashSWE port change (1): memory-mapped tokens.bin of the split
+    if os.path.isdir(filename):  # SWE-PreTrain port change (1): memory-mapped tokens.bin of the split
         return NC.load_tokens(os.path.dirname(filename), os.path.basename(filename))
     with open(filename, "rb") as f:
         # first read the header, which is 256 int32 integers (4 bytes each)
@@ -551,11 +551,11 @@ if __name__ == "__main__":
     import argparse
     print0(f"Running pytorch {torch.version.__version__}")
 
-    # FlashSWE port change (1) & 32K lock (8): the judge passes --data/--out/--seed; defaults match the logged llm.c run
+    # SWE-PreTrain port change (1) & 32K lock (8): the judge passes --data/--out/--seed; defaults match the logged llm.c run
     # (records/track_1_short/2024-10-13_llmc/main.log + scripts/pyrun_gpt2_124M.sh) with 32,768 context
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data", type=str, required=True, help="FlashSWE data dir with train/ dev/ tokenizer/")
-    parser.add_argument("--out", type=str, required=True, help="FlashSWE run dir: the final weights go here")
+    parser.add_argument("--data", type=str, required=True, help="SWE-PreTrain data dir with train/ dev/ tokenizer/")
+    parser.add_argument("--out", type=str, required=True, help="SWE-PreTrain run dir: the final weights go here")
     parser.add_argument("--seed", type=int, default=0, help="seed offset added to the recipe's base seed 42")
     # file system input / output
     parser.add_argument("--input_bin", type=str, default=None, help="input .bin to train on")
@@ -564,7 +564,7 @@ if __name__ == "__main__":
     parser.add_argument("--model", type=str, default="d12", help="gpt2|gpt2-medium|gpt2-large|gpt2-xl|d12|d24|d36|d48")
     # token layout for each step of the optimization
     parser.add_argument("--batch_size", type=int, default=1, help="batch size, in units of #batch dimensions (32K lock: 1 x 32768 = 32768/GPU, grad_accum=2)")
-    parser.add_argument("--sequence_length", type=int, default=32768, help="sequence length (FlashSWE 32K lock, was 1024)")
+    parser.add_argument("--sequence_length", type=int, default=32768, help="sequence length (SWE-PreTrain 32K lock, was 1024)")
     parser.add_argument("--total_batch_size", type=int, default=524288, help="total desired batch size, in units of #tokens")
     # workload (number of steps)
     parser.add_argument("--num_iterations", type=int, default=19560, help="number of iterations to run (19560 in 2024-10-13_llmc/main.log, 10.26B tokens)")
@@ -592,8 +592,8 @@ if __name__ == "__main__":
     # python -> C bridge
     parser.add_argument("--write_tensors", type=int, default=0, help="write tensors to disk")
     args = parser.parse_args()
-    if os.environ.get("FLASHSWE_MAX_STEPS"):  # FlashSWE: optional step-count override for short resume tests
-        args.num_iterations = int(os.environ["FLASHSWE_MAX_STEPS"])
+    if os.environ.get("SWE_PRETRAIN_MAX_STEPS"):  # SWE-PreTrain: optional step-count override for short resume tests
+        args.num_iterations = int(os.environ["SWE_PRETRAIN_MAX_STEPS"])
     if args.input_bin is None:
         args.input_bin = os.path.join(args.data, "train")
     if args.input_val_bin is None:  # validation on Flash dev tokens; trains nothing
@@ -601,7 +601,7 @@ if __name__ == "__main__":
 
     # args error checking and convenience variables
     B, T = args.batch_size, args.sequence_length
-    assert 1 <= T <= 32768  # FlashSWE 32K lock (was 1024)
+    assert 1 <= T <= 32768  # SWE-PreTrain 32K lock (was 1024)
     assert args.dtype in {"float32", "float16", "bfloat16"}
     assert args.model in {"gpt2", "gpt2-medium", "gpt2-large", "gpt2-xl", "d12", "d24", "d36", "d48"}
 
@@ -637,14 +637,14 @@ if __name__ == "__main__":
                 device = "cuda"
             elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
                 device = "mps"
-    # FlashSWE: resume clock in append mode if <out>/resume/ckpt.pt exists; otherwise start a fresh clock.jsonl
+    # SWE-PreTrain: resume clock in append mode if <out>/resume/ckpt.pt exists; otherwise start a fresh clock.jsonl
     _resume_dir = os.path.join(args.out, "resume")
     _resume_ckpt_path = os.path.join(_resume_dir, "ckpt.pt")
     _resume_ckpt = torch.load(_resume_ckpt_path, map_location="cpu", weights_only=False) if os.path.isfile(_resume_ckpt_path) else None
     if _resume_ckpt is not None:
         NC.resume_clock(args.out, _resume_ckpt["clock_step"], _resume_ckpt["clock_total"])
     else:
-        clock.init(args.out)  # FlashSWE: after init_process_group, so the clock header records the world size
+        clock.init(args.out)  # SWE-PreTrain: after init_process_group, so the clock header records the world size
     print(f"using device: {device}")
     device_type = 'cuda' if 'cuda' in device else 'cpu'
 
@@ -673,7 +673,7 @@ if __name__ == "__main__":
     assert args.flash in {0, 1}
     FLASH = args.flash
 
-    # FlashSWE compat (6): compute nodes are offline and GPT-2 tiktoken is unused when write_tensors=0 and sample_every=0
+    # SWE-PreTrain compat (6): compute nodes are offline and GPT-2 tiktoken is unused when write_tensors=0 and sample_every=0
     enc = None
     if args.write_tensors or args.sample_every > 0:
         import tiktoken
@@ -683,7 +683,7 @@ if __name__ == "__main__":
 
     # init the model, either from scratch or from OpenAI pretrained checkpoint
     if args.model[0] == "d":
-        # from scratch (random weights); FlashSWE port change (2) vocab=128256 & 32K lock (8) block_size=32768
+        # from scratch (random weights); SWE-PreTrain port change (2) vocab=128256 & 32K lock (8) block_size=32768
         model_config = {
             "d12": GPTConfig(block_size=32768, vocab_size=NC.VOCAB, n_layer=12, n_head=12, n_embd=768, init_seed=42 + args.seed),
             "d24": GPTConfig(block_size=32768, vocab_size=NC.VOCAB, n_layer=24, n_head=16, n_embd=1024, init_seed=42 + args.seed),
@@ -694,7 +694,7 @@ if __name__ == "__main__":
     else:
         # load the GPT-2 model weights
         model = GPT.from_pretrained(args.model)
-    if _resume_ckpt is not None:  # FlashSWE: restore saved weights before compile and DDP
+    if _resume_ckpt is not None:  # SWE-PreTrain: restore saved weights before compile and DDP
         model.load_state_dict(_resume_ckpt["model"])
     model.train()
     model.to(device)
@@ -767,13 +767,13 @@ if __name__ == "__main__":
     if args.output_dir:
         os.makedirs(args.output_dir, exist_ok=True)
         logfile = os.path.join(args.output_dir, "main.log")
-        with open(logfile, "a" if _resume_ckpt is not None else "w") as f:  # FlashSWE: append across resumed segments
+        with open(logfile, "a" if _resume_ckpt is not None else "w") as f:  # SWE-PreTrain: append across resumed segments
             pass
 
     if device == "cuda":
         torch.cuda.reset_peak_memory_stats()
     timings = []
-    # FlashSWE: periodic (~20 min) atomic checkpoint/resume to <out>/resume/ with identical trajectory and train_curve
+    # SWE-PreTrain: periodic (~20 min) atomic checkpoint/resume to <out>/resume/ with identical trajectory and train_curve
     _start_step = 0
     _train_curve = []
     if _resume_ckpt is not None:
@@ -800,8 +800,8 @@ if __name__ == "__main__":
         print0(f"resumed from {_resume_ckpt_path} at step {_start_step}/{args.num_iterations} (clock {clock.total():.2f}s)")
         del _resume_ckpt
 
-    _ckpt_interval = float(os.environ.get("FLASHSWE_CKPT_SECONDS", "1200"))
-    _ckpt_every = int(os.environ.get("FLASHSWE_CKPT_EVERY", "0"))
+    _ckpt_interval = float(os.environ.get("SWE_PRETRAIN_CKPT_SECONDS", "1200"))
+    _ckpt_every = int(os.environ.get("SWE_PRETRAIN_CKPT_EVERY", "0"))
     _last_ckpt_t = time.monotonic()
     _sigterm = False
     def _on_sigterm(signum, frame):
@@ -966,7 +966,7 @@ if __name__ == "__main__":
         # keep track of smooth timings, last 20 iterations
         if step > 0 and step > args.num_iterations - 20:
             timings.append(t1-t0)
-        # FlashSWE: save <out>/resume/ every ~20 min or on SIGTERM, outside the clocked section
+        # SWE-PreTrain: save <out>/resume/ every ~20 min or on SIGTERM, outside the clocked section
         _now_m = time.monotonic()
         _more = (step + 1 < args.num_iterations) and go
         _do_stop = 1 if (_sigterm and _more) else 0
@@ -982,7 +982,7 @@ if __name__ == "__main__":
             if ddp:
                 destroy_process_group()
             sys.exit(99)
-        if not go:  # FlashSWE clock budget spent
+        if not go:  # SWE-PreTrain clock budget spent
             break
 
     # print the average of the last 20 timings, to get something smooth-ish
@@ -990,7 +990,7 @@ if __name__ == "__main__":
     print0(f"final {len(timings)} iters avg: {np.mean(timings)*1000:.3f}ms")
     print0(f"peak memory consumption: {(torch.cuda.max_memory_allocated() // 1024 // 1024) if torch.cuda.is_available() else 0} MiB")
 
-    if master_process:  # FlashSWE port changes (4), (9): save final weights and per-step train_curve.jsonl to --out
+    if master_process:  # SWE-PreTrain port changes (4), (9): save final weights and per-step train_curve.jsonl to --out
         os.makedirs(args.out, exist_ok=True)
         _curve_path = os.path.join(args.out, "train_curve.jsonl")
         if os.path.exists(_curve_path):

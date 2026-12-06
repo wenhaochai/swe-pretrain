@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #49 port (2025-12-14_PartialKeyOffset) under the 32K lock.
+"""SWE-PreTrain scoring interface for the speedrun #49 port (2025-12-14_PartialKeyOffset) under the 32K lock.
 
 The model classes are copied from orig_train.py (logged in records/track_1_short/2025-12-14_PartialKeyOffset/
 150d40bf-c20b-4568-aac9-26eb919e25fd.txt). Partial key offset on layers (3, 10) uses an out-of-place copy of k[:, :-1]
@@ -13,7 +13,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
 CONTEXT = 32768
 BLOCK_SIZE = 128
@@ -115,7 +115,7 @@ class CausalSelfAttention(nn.Module):
         if ve is not None:
             v = v + ve.view_as(v)
 
-        # FlashSWE: right-padded per-document causal SDPA matches cu_seqlens without token-dependent backend switching
+        # SWE-PreTrain: right-padded per-document causal SDPA matches cu_seqlens without token-dependent backend switching
         y = NC.doc_causal_sdpa(q, k, v, attn_args.doc_splits, attn_args.window, attn_args.attn_scale)
         y = y * torch.sigmoid(self.attn_gate(x[..., : self.attn_gate.weight.size(-1)])).view(B, T, self.num_heads, 1)
         y = y.contiguous().view(B, T, self.num_heads * self.head_dim)

@@ -1,4 +1,4 @@
-# Speedrun #16: 2024-12-10_MFUTweaks (Split value embeddings, block sliding window, separate block mask, 3.80 min), FlashSWE port (32K context lock)
+# Speedrun #16: 2024-12-10_MFUTweaks (Split value embeddings, block sliding window, separate block mask, 3.80 min), SWE-PreTrain port (32K context lock)
 
 - Record: Split value embeddings, block sliding window, separate block mask (`2024-12-10_MFUTweaks`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #16 (3.80 minutes)
@@ -27,14 +27,14 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a FlashSWE split dir (`Path.is_dir()`) and memory-map its
+1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a SWE-PreTrain split dir (`Path.is_dir()`) and memory-map its
    `tokens.bin` (uint32 Marin ids) as one shard; `DistributedDataLoader` accepts a directory path directly and converts
    numpy uint32 slices via int64 to `torch.int32`/`torch.int64` on CUDA. Document boundaries use `inputs == NC.BOS`
    (128000) in place of `inputs == 50256`. `argparse` for `--data/--out/--seed` is added after `Hyperparameters()`
    (`--seed` accepted and unused: the record is unseeded).
 2. Vocab 128256 (`NC.VOCAB`) in place of 50304 (128256 is already a multiple of 128; `embed`, all 6 `ValueEmbedding`
    tables, and `lm_head` resize to 128256).
-3. FlashSWE clock: `clock.init(_nt.out)` after `dist.init_process_group` and `dist.barrier()`, `clock.start()` /
+3. SWE-PreTrain clock: `clock.init(_nt.out)` after `dist.init_process_group` and `dist.barrier()`, `clock.start()` /
    `clock.stop()` around the `TRAINING SECTION`. If the budget is spent early, `args.num_iterations = step + 1` triggers
    final validation and save on the next pass.
 4. Saving: the last-step `torch.save(logs/<run>/state_step*.pt)` becomes `NC.save_ckpt(_nt.out, ...)` of the model weights.

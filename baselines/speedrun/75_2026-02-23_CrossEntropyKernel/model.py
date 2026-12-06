@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #75 port (2026-02-23_CrossEntropyKernel).
+"""SWE-PreTrain scoring interface for the speedrun #75 port (2026-02-23_CrossEntropyKernel).
 
 Plain-PyTorch transcription of the record's eval forward (GPT.forward with self.training == False):
 flattened forward with 2-lane partitioned hyperconnections starting at layer 7, no post-attention lambdas
@@ -12,7 +12,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
 CONTEXT = 32768
 LOGIT_SLAB = 2048
@@ -221,7 +221,7 @@ class GPT(nn.Module):
     @torch.no_grad()
     def logits_1d(self, input_seq: Tensor) -> Tensor:
         T = input_seq.numel()
-        doc_splits = NC.pack_chunk_doc_splits(input_seq)  # FlashSWE: causal BOS / post-EOS document segmentation
+        doc_splits = NC.pack_chunk_doc_splits(input_seq)  # SWE-PreTrain: causal BOS / post-EOS document segmentation
 
         skip_connections = []
         skip_in = [3]

@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for Slowrun Limited Compute Track (1 hour) #11 (EMA of weights, hyperparameter tuning,
+"""SWE-PreTrain scoring interface for Slowrun Limited Compute Track (1 hour) #11 (EMA of weights, hyperparameter tuning,
 qlabs-eng/slowrun 3fb4428f train.py). Model classes match orig_train.py under the 32K context lock (sequence_len = 32768,
 full 32,768 causal windows, logit_cap = 10.0). Scoring uses PyTorch SDPA causal attention and chunked head evaluation."""
 from dataclasses import dataclass
@@ -8,7 +8,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
 DEPTH, N_EMBD, N_HEAD = 30, 1792, 14
 MAX_SEQ_LEN = NC.CONTEXT_32K
@@ -180,7 +180,7 @@ class GPT(nn.Module):
 
     def _compute_window_sizes(self, config):
         pattern = config.window_pattern.upper()
-        long_w, short_w = config.sequence_len, config.sequence_len  # FlashSWE 32K lock (8): full 32,768 causal windows
+        long_w, short_w = config.sequence_len, config.sequence_len  # SWE-PreTrain 32K lock (8): full 32,768 causal windows
         char_to_w = {"L": (long_w, 0), "S": (short_w, 0)}
         sizes = [char_to_w[pattern[i % len(pattern)]] for i in range(config.n_layer)]
         sizes[-1] = (long_w, 0)
@@ -226,7 +226,7 @@ class GPT(nn.Module):
         cap = self.logit_cap
         head_fn = lambda h: (cap * torch.tanh(self.lm_head(h)[..., :self.config.vocab_size].float() / cap)
                              if cap > 0 else self.lm_head(h)[..., :self.config.vocab_size].float())
-        if targets is None:  # FlashSWE (5): chunked head + softcap avoids 16.8 GiB fp32 temporaries at 32K
+        if targets is None:  # SWE-PreTrain (5): chunked head + softcap avoids 16.8 GiB fp32 temporaries at 32K
             out = [NC.chunked_logits(x[b], head_fn) for b in range(B)]
             return out[0][None] if B == 1 else torch.stack(out)
         logits = head_fn(x)

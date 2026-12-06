@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #52 port (52_2025-12-21_SmoothedScalars) under the 32K context lock.
+"""SWE-PreTrain scoring interface for the speedrun #52 port (52_2025-12-21_SmoothedScalars) under the 32K context lock.
 
 The model classes transcribe orig_train.py in eval mode (`self.training == False`). Training uses
 `flash_attn_varlen_func` with 32K document-causal windows and FP8 `lm_head`; scoring uses per-document causal
@@ -12,7 +12,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
 CONTEXT = 32768
 BLOCK_SIZE = 128
@@ -71,7 +71,7 @@ def rotary(x_BTHD: Tensor, cos: Tensor, sin: Tensor) -> Tensor:
 
 
 def _causal_sdpa(q: Tensor, k: Tensor, v: Tensor, window: int, scale: float, doc_splits: list[int]) -> Tensor:
-    # FlashSWE: right-padded per-segment causal SDPA keeps shape/strides/backend invariant to future BOS/EOS tokens
+    # SWE-PreTrain: right-padded per-segment causal SDPA keeps shape/strides/backend invariant to future BOS/EOS tokens
     return NC.doc_causal_sdpa(q, k, v, doc_splits, window, scale)
 
 

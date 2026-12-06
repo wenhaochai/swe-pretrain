@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #25 port (2025-07-13_UpgradeTorch190).
+"""SWE-PreTrain scoring interface for the speedrun #25 port (2025-07-13_UpgradeTorch190).
 The model classes are copied from orig_train.py (modded-nanogpt 86f3ec4, train_gpt.py);
 in eval mode (self.training == False) CastedLinear already runs F.linear(x, self.weight.type_as(x)) without FP8,
 and CausalSelfAttention replaces flex_attention(..., block_mask, scale=0.12) with
@@ -8,9 +8,9 @@ import torch
 from torch import Tensor, nn
 import torch.nn.functional as F
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
-CONTEXT = 32768  # FlashSWE 32K lock
+CONTEXT = 32768  # SWE-PreTrain 32K lock
 
 
 def norm(x: Tensor):
@@ -167,7 +167,7 @@ def logits_full(model: GPT, ids: Tensor) -> Tensor:
                 skip_connections.append(x)
 
         x = norm(x)
-        S = x.size(-1)  # FlashSWE scoring memory: same head + softcap, computed in row chunks (NC.chunked_logits)
+        S = x.size(-1)  # SWE-PreTrain scoring memory: same head + softcap, computed in row chunks (NC.chunked_logits)
         logits = NC.chunked_logits(x[0], lambda h: 30 * torch.sigmoid(model.lm_head(h).float() / (7.5 * S ** 0.5)))
         out.append(logits)
     return out[0][None] if len(out) == 1 else torch.stack(out)

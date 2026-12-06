@@ -13,8 +13,8 @@ in the exact same record order as build_splits.py:
     and token buffers in exact order, and computes cumulative int64 token offsets.
 
 Usage:
-  python data/build_splits_fast.py --work-dir ./work --tokenizer ./flashswe_data/tokenizer/tokenizer.json \
-      --out ./flashswe_data --workers 16
+  python data/build_splits_fast.py --work-dir ./work --tokenizer ./swe_pretrain_data/tokenizer/tokenizer.json \
+      --out ./swe_pretrain_data --workers 16
 """
 import argparse
 from collections import deque

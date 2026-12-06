@@ -26,7 +26,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import torch.distributed as dist
 from torch import Tensor
-try:  # FlashSWE compat: optional wandb (no-op if uninstalled; offline by default)
+try:  # SWE-PreTrain compat: optional wandb (no-op if uninstalled; offline by default)
     os.environ.setdefault("WANDB_MODE", "offline")
     import wandb
 except ImportError:
@@ -39,8 +39,8 @@ except ImportError:
         init = staticmethod(lambda *a, **kw: wandb._Run())
 import numpy as np
 
-from flashswe import clock  # FlashSWE port change (3): the judge's training clock
-import flashswe_common as NC  # FlashSWE port changes (1), (2), (4): FlashSWE data files, Marin vocab, checkpoint saving
+from swe_pretrain import clock  # SWE-PreTrain port change (3): the judge's training clock
+import swe_pretrain_common as NC  # SWE-PreTrain port changes (1), (2), (4): SWE-PreTrain data files, Marin vocab, checkpoint saving
 
 _script_start = time.time()
 
@@ -49,7 +49,7 @@ _script_start = time.time()
 # =============================================================================
 
 parser = argparse.ArgumentParser(description="Train GPT model")
-parser.add_argument("--device-batch-size", type=int, default=1)  # FlashSWE 32K lock: 1 x 32768/GPU, grad_accum=2 -> 524,288 tok/step
+parser.add_argument("--device-batch-size", type=int, default=1)  # SWE-PreTrain 32K lock: 1 x 32768/GPU, grad_accum=2 -> 524,288 tok/step
 parser.add_argument("--num-epochs", type=int, default=16)
 parser.add_argument("--patience", type=int, default=-1)
 parser.add_argument("--run-name", type=str, default=None,
@@ -85,7 +85,7 @@ parser.add_argument("--swa-last-epochs", type=int, default=4,
                     help="SWA: cosine-cycle LR in last N epochs for checkpoint diversity (0=off)")
 parser.add_argument("--no-doc-shuffle", action="store_true",
                     help="Disable per-epoch document reshuffling (still shuffles batch order)")
-# FlashSWE port change (1): the judge passes --data/--out/--seed; every hyperparameter above keeps the record's default
+# SWE-PreTrain port change (1): the judge passes --data/--out/--seed; every hyperparameter above keeps the record's default
 parser.add_argument("--data", type=str, required=True)
 parser.add_argument("--out", type=str, required=True)
 parser.add_argument("--seed", type=int, default=0)
@@ -104,12 +104,12 @@ DEPTH = args.n_layer if args.n_layer is not None else 12
 N_EMBD = args.n_embd if args.n_embd is not None else 768
 N_HEAD = args.n_head if args.n_head is not None else 6
 HEAD_DIM = N_EMBD // N_HEAD
-MAX_SEQ_LEN = NC.CONTEXT_32K  # FlashSWE 32K lock (was 2048)
+MAX_SEQ_LEN = NC.CONTEXT_32K  # SWE-PreTrain 32K lock (was 2048)
 WINDOW_PATTERN = "SSSL"
 TOTAL_BATCH_SIZE = args.total_batch_size
 EVAL_TOKENS = 10_000_000
 DATA_DIR = "fineweb_data"
-BOS_ID = NC.BOS  # FlashSWE Marin BOS 128000 (was GPT-2 <|endoftext|> 50256)
+BOS_ID = NC.BOS  # SWE-PreTrain Marin BOS 128000 (was GPT-2 <|endoftext|> 50256)
 RUNS_DIR = "runs"
 
 # Base optimizer hyperparameters
@@ -184,7 +184,7 @@ def _load_fa3():
             return None
         os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
         from kernels import get_kernel
-        return get_kernel('kernels-community/flash-attn3', version=1).flash_attn_interface  # FlashSWE compat (6): versioned FA3 cached for torch 2.10+cu128 offline
+        return get_kernel('kernels-community/flash-attn3', version=1).flash_attn_interface  # SWE-PreTrain compat (6): versioned FA3 cached for torch 2.10+cu128 offline
     except Exception:
         return None
 
@@ -387,7 +387,7 @@ class GPT(nn.Module):
 
     def _compute_window_sizes(self, config):
         pattern = config.window_pattern.upper()
-        long_w = short_w = config.sequence_len  # FlashSWE 32K lock (RULE_32K.md): every window = 32,768
+        long_w = short_w = config.sequence_len  # SWE-PreTrain 32K lock (RULE_32K.md): every window = 32,768
         char_to_w = {"L": (long_w, 0), "S": (short_w, 0)}
         sizes = [char_to_w[pattern[i % len(pattern)]] for i in range(config.n_layer)]
         sizes[-1] = (long_w, 0)  # final layer always full context
@@ -654,8 +654,8 @@ TRAIN_TOKENS = 100_000_000  # slowrun tiny rule (prepare_data.py --train_tokens)
 VAL_TOKENS = 10_000_000     # prepare_data.py --val_tokens
 
 
-def _flashswe_docs(split_dir):
-    """FlashSWE port change (1) + 32K lock (RULE_32K.md). Build document/chunk list and default shuffle seed from
+def _swe_pretrain_docs(split_dir):
+    """SWE-PreTrain port change (1) + 32K lock (RULE_32K.md). Build document/chunk list and default shuffle seed from
     tokens.bin + offsets.npy: train = 100M-token session subset (slowrun_subset), sessions > 32,768 split into
     consecutive <= 32,768 chunks (chunk_offsets; each chunk is a document, BOS only where the session has it);
     dev = first 10M tokens of dev/tokens.bin, likewise chunked at 32,768."""
@@ -672,7 +672,7 @@ def _flashswe_docs(split_dir):
         chks = NC.chunk_offsets(keep, NC.CONTEXT_32K)
         seed = 42
     docs = [torch.from_numpy(np.asarray(toks[a:b], dtype=np.int64)) for a, b in chks.tolist() if b > a]
-    print0(f"FlashSWE data {split}: {sum(t.numel() for t in docs):,} tokens across {len(docs):,} chunks (<= {NC.CONTEXT_32K})")
+    print0(f"SWE-PreTrain data {split}: {sum(t.numel() for t in docs):,} tokens across {len(docs):,} chunks (<= {NC.CONTEXT_32K})")
     return docs, seed
 
 
@@ -685,8 +685,8 @@ class DataLoader:
     """
 
     def __init__(self, filepath, B, T, device="cuda", *, doc_shuffle=False):
-        if os.path.isdir(filepath):  # FlashSWE port change (1): load documents/chunks from tokens.bin + offsets.npy
-            self.doc_tokens, self.default_shuffle_seed = _flashswe_docs(filepath)
+        if os.path.isdir(filepath):  # SWE-PreTrain port change (1): load documents/chunks from tokens.bin + offsets.npy
+            self.doc_tokens, self.default_shuffle_seed = _swe_pretrain_docs(filepath)
         else:
             data = torch.load(filepath, weights_only=True)
             all_tokens = data["tokens"].long()
@@ -754,7 +754,7 @@ class DataLoader:
         self.pos += 1
         return batch[:, :-1].contiguous(), batch[:, 1:].contiguous(), self.epoch
 
-    def advance_to_epoch(self, target_epoch):  # FlashSWE time-aware schedule: map per-epoch reshuffle onto clock progress
+    def advance_to_epoch(self, target_epoch):  # SWE-PreTrain time-aware schedule: map per-epoch reshuffle onto clock progress
         while self.epoch < target_epoch:
             self._next_epoch()
         return next(self)
@@ -824,7 +824,7 @@ def evaluate_bpb(model, batches, steps, token_bytes):
 # Compute init
 ddp, ddp_rank, ddp_local_rank, ddp_world_size = get_dist_info()
 master_process = ddp_rank == 0
-torch.manual_seed(42 + args.seed)  # FlashSWE: --seed 0 keeps the record's seed 42
+torch.manual_seed(42 + args.seed)  # SWE-PreTrain: --seed 0 keeps the record's seed 42
 
 if ddp and torch.cuda.is_available():
     device = torch.device("cuda", ddp_local_rank)
@@ -904,7 +904,7 @@ print0(f"  run={run_name}")
 print0(f"  run_dir={run_dir}")
 print0(f"-----------------------")
 
-# FlashSWE port change (2): Marin tokenizer (vocab 128256) in place of GPT-2; token_bytes for the validation BPB
+# SWE-PreTrain port change (2): Marin tokenizer (vocab 128256) in place of GPT-2; token_bytes for the validation BPB
 vocab_size = NC.VOCAB
 print0(f"Vocab size: {vocab_size:,}")
 token_bytes_list = _marin_token_bytes(NC.data_tokenizer(args.data))  # BOS/EOS count 0 bytes, as EOT did
@@ -934,7 +934,7 @@ model = torch.compile(model, dynamic=False)
 optimizer = model.setup_optimizer()
 
 # Dataloaders
-_train_path = args.input_bin if args.input_bin else os.path.join(args.data, "train")  # FlashSWE port change (1)
+_train_path = args.input_bin if args.input_bin else os.path.join(args.data, "train")  # SWE-PreTrain port change (1)
 _val_path = args.input_val_bin if args.input_val_bin else os.path.join(args.data, "dev")  # validation on Flash dev
 train_loader = DataLoader(_train_path, args.device_batch_size, MAX_SEQ_LEN, device=device, doc_shuffle=not args.no_doc_shuffle)
 build_val_loader = lambda: DataLoader(_val_path, args.device_batch_size, MAX_SEQ_LEN, device=device)
@@ -953,7 +953,7 @@ print0(f"Batch size: {TOTAL_BATCH_SIZE:,} tokens, grad accum: {grad_accum_steps}
 print0(f"Training for {args.num_epochs} epoch(s) (~{num_iterations} steps estimated)")
 print0(f"Eval set: {EVAL_TOKENS:,} tokens")
 
-# Schedulers (FlashSWE time-aware schedule: p = max(step / num_iterations, clock.total() / budget))
+# Schedulers (SWE-PreTrain time-aware schedule: p = max(step / num_iterations, clock.total() / budget))
 _clock_sec = None
 def _clock_progress(it, total_steps=num_iterations):
     b = clock.init().budget
@@ -1069,7 +1069,7 @@ while current_epoch <= args.num_epochs:
     synchronize()
     dt = time.time() - t0
     go = clock.stop()
-    if ddp:  # FlashSWE time-aware schedule: broadcast rank 0 clock total so all ranks share identical progress
+    if ddp:  # SWE-PreTrain time-aware schedule: broadcast rank 0 clock total so all ranks share identical progress
         _ct = torch.tensor([clock.total()], dtype=torch.float64, device=device)
         dist.broadcast(_ct, src=0)
         _clock_sec = _ct.item()
@@ -1137,8 +1137,8 @@ while current_epoch <= args.num_epochs:
     if step == 1:
         gc.collect(); gc.freeze(); gc.disable()
 
-    if not go:  # FlashSWE clock: the 900 s (15 min) cap of the tiny track is spent
-        print0(f"FlashSWE clock: budget spent after step {step} (epoch {current_epoch}/{args.num_epochs})")
+    if not go:  # SWE-PreTrain clock: the 900 s (15 min) cap of the tiny track is spent
+        print0(f"SWE-PreTrain clock: budget spent after step {step} (epoch {current_epoch}/{args.num_epochs})")
         break
 
 # Final EMA evaluation
@@ -1210,7 +1210,7 @@ if master_process:
     print0(f"Result saved to {result_path}")
 
 # Save final model
-if master_process:  # FlashSWE port changes (4), (9): final weights and per-step train_curve.jsonl go to --out
+if master_process:  # SWE-PreTrain port changes (4), (9): final weights and per-step train_curve.jsonl go to --out
     from dataclasses import asdict
     print0(f"Saving checkpoint bundle to {args.out}")
     NC.save_ckpt(args.out, NC.strip_prefix(orig_model.state_dict()),

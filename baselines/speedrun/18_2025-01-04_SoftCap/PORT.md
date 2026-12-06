@@ -1,4 +1,4 @@
-# Speedrun #18: 2025-01-04_SoftCap (Lower logit softcap from 30 to 15, 3.4 min), FlashSWE port (32K context lock)
+# Speedrun #18: 2025-01-04_SoftCap (Lower logit softcap from 30 to 15, 3.4 min), SWE-PreTrain port (32K context lock)
 
 - Record: Lower logit softcap from 30 to 15 (`2025-01-04_SoftCap`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #18 (3.4 minutes)
@@ -27,13 +27,13 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `_load_data_shard` accepts a FlashSWE split dir (`os.path.isdir`) and memory-maps its `tokens.bin`
+1. Data loader. `_load_data_shard` accepts a SWE-PreTrain split dir (`os.path.isdir`) and memory-maps its `tokens.bin`
    (uint32 Marin ids) as one shard; `DistributedDataLoader` accepts a directory path directly and converts numpy uint32
    slices via int64 to `torch.int32`/`torch.int64` on CUDA. Batching is the recipe's own (contiguous tokens per rank,
    no alignment). Document boundaries use `inputs == NC.BOS` (128000) in place of `inputs == 50256`. `argparse` for
    `--data/--out/--seed` is added after `Hyperparameters()` (`--seed` accepted and unused: the record is unseeded).
 2. Vocab 128256 (`NC.VOCAB`, already a multiple of 128: `1002 x 128`) in place of 50304.
-3. FlashSWE clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
+3. SWE-PreTrain clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
    `TRAINING SECTION`. If the budget is spent early, `train_steps = step + 1` triggers final validation and save on the
    next pass.
 4. Saving: at `last_step`, rank 0 writes `NC.save_ckpt(_nt.out, ...)` unconditionally (original had `save_checkpoint = False`).

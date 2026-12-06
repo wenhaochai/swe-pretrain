@@ -1,4 +1,4 @@
-# Speedrun #19: 2025-01-13_Fp8LmHead (FP8 head, offset logits, lr decay to 0.1 instead of 0.0, 3.142 min), FlashSWE port (32K context lock)
+# Speedrun #19: 2025-01-13_Fp8LmHead (FP8 head, offset logits, lr decay to 0.1 instead of 0.0, 3.142 min), SWE-PreTrain port (32K context lock)
 
 - Record: FP8 head, offset logits, lr decay to 0.1 instead of 0.0 (`2025-01-13_Fp8LmHead`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #19 (3.142 minutes)
@@ -28,14 +28,14 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `_load_data_shard` accepts a FlashSWE split dir (`Path.is_dir()`) and memory-maps its `tokens.bin`
+1. Data loader. `_load_data_shard` accepts a SWE-PreTrain split dir (`Path.is_dir()`) and memory-maps its `tokens.bin`
    (uint32 Marin ids); `distributed_data_generator` accepts a directory path directly and converts numpy uint32 slices
    via int64 to `torch.int32`/`torch.int64` on CUDA. Batching is the recipe's own (contiguous tokens per rank, no
    alignment). Document boundaries use `input_seq == NC.BOS` (128000) in place of `50256`. `argparse` for
    `--data/--out/--seed` is added after `Hyperparameters()` (`--seed` accepted and unused: the record is unseeded).
 2. Vocab 128256 (`NC.VOCAB`) in place of 50257 (`next_multiple_of_n(128256, n=128)` = 128256, a multiple of 128 and 16
    for `torch._scaled_mm` FP8 `lm_head`).
-3. FlashSWE clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
+3. SWE-PreTrain clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
    `TRAINING SECTION`. If the budget is spent early, `train_steps = step + 1` triggers final validation and save on the
    next pass.
 4. Saving: at `last_step`, rank 0 writes `NC.save_ckpt(_nt.out, ...)` unconditionally (original had `save_checkpoint = False`).

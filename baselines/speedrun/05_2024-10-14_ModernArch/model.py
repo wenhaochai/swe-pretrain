@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #5 port (2024-10-14_ModernArch).
+"""SWE-PreTrain scoring interface for the speedrun #5 port (2024-10-14_ModernArch).
 The model classes are copied unchanged from orig_train.py (records/track_1_short/2024-10-14_ModernArch/train_gpt2.py);
 logits_full() runs the same forward on every position (without the single-last-token inference shortcut).
 Context = 32768 (32K context lock)."""
@@ -8,9 +8,9 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
-CONTEXT = 32768  # FlashSWE 32K lock
+CONTEXT = 32768  # SWE-PreTrain 32K lock
 
 
 class Rotary(torch.nn.Module):

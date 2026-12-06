@@ -1,6 +1,6 @@
-# FlashSWE Reference Baselines and Historical Ports
+# SWE-PreTrain Reference Baselines and Historical Ports
 
-Every directory under `baselines/` (except `baselines/common/`) is a self-contained FlashSWE submission directory (`train.py` + `model.py`) that can be evaluated directly with `python -m flashswe.judge` or packed with `python scripts/pack.py`. See [`../docs/BASELINES.md`](../docs/BASELINES.md) for the complete per-record table of dates, steps, clocked seconds, `dev` AgenticBPB scores, and reproduction commands.
+Every directory under `baselines/` (except `baselines/common/`) is a self-contained SWE-PreTrain submission directory (`train.py` + `model.py`) that can be evaluated directly with `python -m swe_pretrain.judge` or packed with `python scripts/pack.py`. See [`../docs/BASELINES.md`](../docs/BASELINES.md) for the complete per-record table of dates, steps, clocked seconds, `dev` AgenticBPB scores, and reproduction commands.
 
 ---
 
@@ -10,7 +10,7 @@ Every directory under `baselines/` (except `baselines/common/`) is a self-contai
 - **Optimizer:** MuonH on Transformer block matrices (5-step Newton-Schulz, Nesterov momentum 0.95, Frobenius-norm-preserving step), AdamH on `lm_head`, and Adam on embeddings and RMSNorm weights, with time-aware linear decay inside the `900.0 s` clock.
 - **Run command:**
   ```bash
-  python -m flashswe.judge --mode train --submission baselines/qwen3_130m --data ./flashswe_data --out ./runs/qwen3_130m
+  python -m swe_pretrain.judge --mode train --submission baselines/qwen3_130m --data ./swe_pretrain_data --out ./runs/qwen3_130m
   ```
 
 ---
@@ -20,15 +20,15 @@ Every directory under `baselines/` (except `baselines/common/`) is a self-contai
 Nine controlled ~130M-scale (`~22.8M` non-embedding parameters, `128,256`-vocab Marin / Llama 3 tokenizer, `32,768` sequence length) architecture-ablation entries sharing the exact `baselines/qwen3_130m` MuonH / AdamH / Adam trainer, `lr_mult = 1.0`, and `4,959`-step (`2.60B`-token) linear-decay schedule:
 
 - **`inkling_2_mini_p1`** (`0.1759` Dev AgenticBPB) and **`inkling_2_mini_p1_nope`** (`0.1877`): single-pass (`loop_num_passes = 1`, 12 physical layers) dense adaptations of Thinking Machines Lab's Inkling 2 Mini with and without its input-conditioned `1,024`-lag relative position bias.
-- **`gau_pp`** (`0.1863`) and **`gau_pp_ds`** (`0.1822`): 6-layer multi-head hybrid GAU (`MHGAU` + `SwiGLU`) trunk from the FlashSWE speedrun autoresearch swarm, without and with `DualSurface` lexical slice sharing.
+- **`gau_pp`** (`0.1863`) and **`gau_pp_ds`** (`0.1822`): 6-layer multi-head hybrid GAU (`MHGAU` + `SwiGLU`) trunk from the SWE-PreTrain speedrun autoresearch swarm, without and with `DualSurface` lexical slice sharing.
 - **`qwen3_plus_value_embeds`** (`0.1968`), **`qwen3_plus_softcap`** (`0.1987`), **`qwen3_plus_attn_gate`** (`0.2024`), **`qwen3_plus_unet_skips`** (`0.2034`), and **`qwen3_plus_relu2`** (`0.2061`): single-component additions/replacements from `modded-nanogpt` on top of `baselines/qwen3_130m`.
 
 Run any architecture-ablation entry with:
 ```bash
-FLASHSWE_TRAIN_SECONDS=36000 FLASHSWE_WALL_SECONDS=38000 \
-    python -m flashswe.judge --mode train \
+SWE_PRETRAIN_TRAIN_SECONDS=36000 SWE_PRETRAIN_WALL_SECONDS=38000 \
+    python -m swe_pretrain.judge --mode train \
     --submission baselines/arch/inkling_2_mini_p1 \
-    --data ./flashswe_data --out ./runs/inkling_2_mini_p1
+    --data ./swe_pretrain_data --out ./runs/inkling_2_mini_p1
 ```
 
 ---
@@ -39,40 +39,40 @@ Historical pretraining records from [`modded-nanogpt`](https://github.com/Keller
 
 - **`baselines/speedrun/` (93 records):** `modded-nanogpt` Track 1 short records, running each record's original step count at 32K context:
   ```bash
-  FLASHSWE_TRAIN_SECONDS=86400 FLASHSWE_WALL_SECONDS=90000 \
-      python -m flashswe.judge --mode train \
+  SWE_PRETRAIN_TRAIN_SECONDS=86400 SWE_PRETRAIN_WALL_SECONDS=90000 \
+      python -m swe_pretrain.judge --mode train \
       --submission baselines/speedrun/01_2024-10-13_llmc \
-      --data ./flashswe_data --out ./runs/speedrun_01
+      --data ./swe_pretrain_data --out ./runs/speedrun_01
   ```
 - **`baselines/slowrun_tiny/` (15 records):** `slowrun` Tiny Track records (#01 through #15), running with the 900 s clocked cap, 100M-token session subset (`NC.slowrun_subset`), and time-aware progress schedule at 32K context:
   ```bash
-  python -m flashswe.judge --mode train \
+  python -m swe_pretrain.judge --mode train \
       --submission baselines/slowrun_tiny/01_baseline \
-      --data ./flashswe_data --out ./runs/slowrun_tiny_01
+      --data ./swe_pretrain_data --out ./runs/slowrun_tiny_01
   ```
 - **`baselines/slowrun_limited/` (20 records):** `slowrun` Limited Compute Track records, running with the 3,600 s clocked cap, 100M-token session subset (`NC.slowrun_subset`), and time-aware progress schedule at 32K context:
   ```bash
-  FLASHSWE_TRAIN_SECONDS=3600 FLASHSWE_WALL_SECONDS=5400 \
-      python -m flashswe.judge --mode train \
+  SWE_PRETRAIN_TRAIN_SECONDS=3600 SWE_PRETRAIN_WALL_SECONDS=5400 \
+      python -m swe_pretrain.judge --mode train \
       --submission baselines/slowrun_limited/01_baseline \
-      --data ./flashswe_data --out ./runs/slowrun_limited_01
+      --data ./swe_pretrain_data --out ./runs/slowrun_limited_01
   ```
 - **`baselines/slowrun_twohour/` (4 records):** `slowrun` Two-Hour Track records, running with the 7,200 s clocked cap, 100M-token session subset (`NC.slowrun_subset`), and time-aware progress schedule at 32K context:
   ```bash
-  FLASHSWE_TRAIN_SECONDS=7200 FLASHSWE_WALL_SECONDS=9600 \
-      python -m flashswe.judge --mode train \
+  SWE_PRETRAIN_TRAIN_SECONDS=7200 SWE_PRETRAIN_WALL_SECONDS=9600 \
+      python -m swe_pretrain.judge --mode train \
       --submission baselines/slowrun_twohour/01_baseline_mtp \
-      --data ./flashswe_data --out ./runs/slowrun_twohour_01
+      --data ./swe_pretrain_data --out ./runs/slowrun_twohour_01
   ```
-- **`baselines/common/`:** Holds `flashswe_common.py` (32K chunking/packing loader, tokenizer wrapper, checkpoint I/O, row-chunked logit helper, and `train_curve.jsonl` logger) and `sync.sh` (copies `flashswe_common.py` into every port directory so each port stays self-contained).
+- **`baselines/common/`:** Holds `swe_pretrain_common.py` (32K chunking/packing loader, tokenizer wrapper, checkpoint I/O, row-chunked logit helper, and `train_curve.jsonl` logger) and `sync.sh` (copies `swe_pretrain_common.py` into every port directory so each port stays self-contained).
 
-*(Includes 132 historical ports whose current code has passed automated audit gates G1–G6: 93 `speedrun`, 15 `slowrun_tiny`, 20 `slowrun_limited`, and 4 `slowrun_twohour`. Historical port `train.py` scripts preserve upstream top-level CUDA/distributed setup and expect to be invoked via `torchrun` on CUDA GPUs with FlashSWE installed, as run by `python -m flashswe.judge`. Tested reproduction stack: `torch 2.10+cu128` on 8xH100 Hopper `sm_90` GPUs; `pip install -e ".[baselines]"` installs optional offline `wandb` logging for slowrun ports, and CUDA toolkit headers in `$CUDA_HOME/include` or `/usr/local/cuda/include` are required by the 15 `torch.cuda._compile_kernel` ports: `speedrun` `#79`, `#81`–`#91` and `slowrun_tiny` `#13`–`#15`.)*
+*(Includes 132 historical ports whose current code has passed automated audit gates G1–G6: 93 `speedrun`, 15 `slowrun_tiny`, 20 `slowrun_limited`, and 4 `slowrun_twohour`. Historical port `train.py` scripts preserve upstream top-level CUDA/distributed setup and expect to be invoked via `torchrun` on CUDA GPUs with SWE-PreTrain installed, as run by `python -m swe_pretrain.judge`. Tested reproduction stack: `torch 2.10+cu128` on 8xH100 Hopper `sm_90` GPUs; `pip install -e ".[baselines]"` installs optional offline `wandb` logging for slowrun ports, and CUDA toolkit headers in `$CUDA_HOME/include` or `/usr/local/cuda/include` are required by the 15 `torch.cuda._compile_kernel` ports: `speedrun` `#79`, `#81`–`#91` and `slowrun_tiny` `#13`–`#15`.)*
 
 ---
 
 ## 4. Upstream Licenses and Attribution
 
-Each historical port preserves its upstream source files verbatim as `orig_*` and documents authorship, commit SHA, and adaptation hunks in `PORT.md` and `PORT.diff`; each `baselines/arch/*/` entry documents its upstream sources, authors, license notices, and `# FlashSWE:` adaptations in `PORT.md`:
+Each historical port preserves its upstream source files verbatim as `orig_*` and documents authorship, commit SHA, and adaptation hunks in `PORT.md` and `PORT.diff`; each `baselines/arch/*/` entry documents its upstream sources, authors, license notices, and `# SWE-PreTrain:` adaptations in `PORT.md`:
 
 - **`modded-nanogpt` (`baselines/speedrun/`, `baselines/arch/qwen3_plus_*/`):** MIT License, Copyright (c) 2024 Keller Jordan (<https://github.com/KellerJordan/modded-nanogpt>), with individual record contributors credited in each port's `PORT.md`.
 - **`llm.c` (upstream origin of `speedrun/01_2024-10-13_llmc`):** MIT License, Copyright (c) 2024 Andrej Karpathy (<https://github.com/karpathy/llm.c>).

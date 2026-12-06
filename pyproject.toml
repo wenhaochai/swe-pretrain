@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "flashswe"
+name = "swe-pretrain"
 version = "0.1.0"
 description = "Pretraining benchmark on coding-agent trajectories (AgenticBPB)"
 readme = "README.md"
@@ -26,4 +26,4 @@ baselines = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["flashswe*"]
+include = ["swe_pretrain*"]

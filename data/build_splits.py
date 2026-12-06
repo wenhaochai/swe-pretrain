@@ -20,7 +20,7 @@ Chat rendering layout:
   <|start_header_id|>tool<|end_header_id|>\\n<tool_response>{output}</tool_response><|eot_id|>
 
 Usage:
-  python data/build_splits.py --work-dir ./work --tokenizer ./flashswe_data/tokenizer/tokenizer.json --out ./flashswe_data
+  python data/build_splits.py --work-dir ./work --tokenizer ./swe_pretrain_data/tokenizer/tokenizer.json --out ./swe_pretrain_data
 """
 import argparse
 import gzip

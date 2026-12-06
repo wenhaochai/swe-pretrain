@@ -49,7 +49,7 @@ Each split directory (`train/`, `dev/`) contains three aligned views over the sa
 
 ## 3. Ranked Span Extraction (`AgenticBPB` = `bpb_tool_args`)
 
-`flashswe/score.py` extracts three nested sets of character spans `[start, end)` on each session `text`:
+`swe_pretrain/score.py` extracts three nested sets of character spans `[start, end)` on each session `text`:
 
 1. **`assistant_spans(text)`**: Matches `<|start_header_id|>assistant<|end_header_id|>\n?(.*?<|eot_id|>)` (`re.S`) and strips at most one leading `<think>.*?</think>\n?` block at the start of the turn. Literal `<think>` strings inside reply prose or tool arguments are **not** stripped.
 2. **`tool_call_spans(text, spans)`**: Matches `<tool_call>.*?</tool_call>` (`re.S`) inside `assistant_spans`.

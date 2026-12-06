@@ -1,4 +1,4 @@
-# Speedrun #88: 2026-07-13_PrefixTokenPrediction, FlashSWE 32K port
+# Speedrun #88: 2026-07-13_PrefixTokenPrediction, SWE-PreTrain 32K port
 
 - Record: Prefix token prediction auxiliary loss (`2026-07-13_PrefixTokenPrediction`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #88 (1.243 minutes)
@@ -27,7 +27,7 @@
 ## Port changes (full diff in `PORT.diff`)
 
 1. Data loader (`train.py`).
-   - `_flashswe_shards` cuts `<data>/train/tokens.bin` (`uint32` Marin IDs `< 128256`, read via parallel `preadv` into
+   - `_swe_pretrain_shards` cuts `<data>/train/tokens.bin` (`uint32` Marin IDs `< 128256`, read via parallel `preadv` into
      pinned `int32` buffers) into 21 virtual shards of ~100M tokens aligned to whole sessions via `offsets.npy`.
    - `BOS_ID = 128000` (Marin `<|begin_of_text|>`) in place of GPT-2's `50256`.
    - CLI `--data`, `--out`, `--seed` parsed via `argparse` (`--seed 0` keeps the record's unseeded default; `--seed s > 0`
@@ -44,19 +44,19 @@
      `tiktoken` GPT-2 download.
    - `Hyperparameters.bigram_vocab_size` resized proportionally from `50304 * 15` (`754,560`) to `128256 * 15`
      (`1,923,840`, 240,480 rows/rank across 8 GPUs, dim 192).
-3. FlashSWE clock (`train.py`).
+3. SWE-PreTrain clock (`train.py`).
    - `clock.init(--out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step in
      the training section (1,375 clocked steps). Compile/warmup (whose weight and optimizer updates are reset to
      `initial_state`) and validation stay outside the clock.
 4. Saving (`train.py`).
-   - Replaces `torch.save(logs/<run>/state_step*.pt)` at `last_step` with `flashswe_common.save_ckpt(--out, ...)` on rank 0,
+   - Replaces `torch.save(logs/<run>/state_step*.pt)` at `last_step` with `swe_pretrain_common.save_ckpt(--out, ...)` on rank 0,
      writing `model.pt`, `config.json` (architecture, YaRN frequencies and scales, dtypes, step count, clocked seconds,
      val loss), and `tokenizer.json`.
 5. `model.py` (scoring interface).
    - Plain-PyTorch transcription of `GPT.forward` in eval mode (`self.training == False`), including paired-head RoPE and
      interleaving, partial key offset on layers `(3, 10)`, XSA (`F.normalize(..., eps=1e-4)`), MUDD layer-10 and post-loop
      dynamic dense skip connections, bigram sign-trick embedding (`bigram_hash` matching `get_bigram_hash` with `(mod, x[1])`
-     at position 1), bf16 `relu(x @ W1^T)^2 @ W2`, and 2048-row logit slabbing via `flashswe_common.chunked_logits`.
+     at position 1), bf16 `relu(x @ W1^T)^2 @ W2`, and 2048-row logit slabbing via `swe_pretrain_common.chunked_logits`.
      `context = 32768`, `bos_id = 128000`.
 6. Compatibility (`triton_kernels.py`, `train.py`), no change of the algorithm.
    - At `VOCAB_SIZE = 128256`, the fused CE kernel's bf16 shared-memory sigmoid cache would need `256,512` bytes (250.5 KB),
@@ -79,7 +79,7 @@
    - `Yarn.reset()` keeps the recipe's RoPE base (`1024`) and half-truncated dims and applies `self.apply(384, 32768)`
      once so YaRN is fixed at 32K from step 0 with no window warmup transitions.
    - Sessions `> 32,768` tokens are split into consecutive `<= 32,768` chunks (`offsets.npy`, BOS only at session starts)
-     and greedily packed per rank via the recipe's `Shard.next_batch` aligner (`flashswe_common.chunk_offsets` on `offsets.npy`, with `pack_chunk_doc_ids` document masks in `model.py`);
+     and greedily packed per rank via the recipe's `Shard.next_batch` aligner (`swe_pretrain_common.chunk_offsets` on `offsets.npy`, with `pack_chunk_doc_ids` document masks in `model.py`);
      `TRAIN_MAX_NUM_DOCS[65536] = 128`.
    - Tokens per optimizer step (rounded to whole 32,768-token sequences per GPU, `>= 1` per GPU; 8 GPUs):
      - Stage 0 (steps 0..455, 455 steps): `131,072 -> 262,144` (0.5 -> 1 seq/GPU, **2.00x**, +131,072).
@@ -93,7 +93,7 @@
      on the GPU alongside `(clock.steps(), clock.total())` recorded right after `clock.stop()`, with zero device-to-host
      sync or collective inside the clocked loop. After the clocked steps end (`last_step`), losses are averaged across
      all 8 ranks (`dist.all_reduce(..., AVG)`) and rank 0 writes all 1,375 rows to `<out>/train_curve.jsonl` via
-     `flashswe_common.log_train_point`.
+     `swe_pretrain_common.log_train_point`.
 
 Optional upstream `--run_evals` (`evals.hellaswag`) remains `False` by default and is not bundled in this port.
 

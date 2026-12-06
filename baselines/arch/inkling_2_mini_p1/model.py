@@ -1,12 +1,12 @@
 """Inkling 2 Mini single-pass (`inkling_2_mini_p1`, dense variant, `loop_num_passes = 1`),
-scaled to the FlashSWE ~130M iso-parameter architecture-ablation protocol (`22.77M` non-embedding parameters).
+scaled to the SWE-PreTrain ~130M iso-parameter architecture-ablation protocol (`22.77M` non-embedding parameters).
 
 Upstream architecture & reference sources:
   - Thinking Machines Lab `thinkingmachines/Inkling-2-Mini` (`c9d028302cd0f035fdf8e7e91f089a4ce94d2195`, Apache-2.0)
   - Hugging Face `transformers` `src/transformers/models/inkling2_loop/` (`b62646bbda836d467060b7e3d64028202079b77d`, Apache-2.0)
   - `Interactive-Active-AI/NextTransformer` `nexttransformer/methods/inkling_rel/` (`3165d26a81e35de5979dfda8f039ed7bf4d3f75b`, MIT)
 
-Architecture (`# FlashSWE:` adaptations marked inline):
+Architecture (`# SWE-PreTrain:` adaptations marked inline):
   - Single-pass unlooped execution (`loop_num_passes = 1`) over the 12 physical layers (3 prelude + 6 core + 3 coda =
     12 logical layer visits per token, isolating the Inkling 2 Mini layer stack without core recurrence).
   - Hybrid 5:1 sliding/full causal per-document attention: layers 5 and 11 run full 32K causal attention; the remaining
@@ -61,7 +61,7 @@ CONFIG = dict(
     mlp_up_softcap=25.0,
     loop_start=3,
     loop_end=9,
-    loop_num_passes=1,   # FlashSWE: single-pass core execution (12 logical visits vs 3-pass 24 visits)
+    loop_num_passes=1,   # SWE-PreTrain: single-pass core execution (12 logical visits vs 3-pass 24 visits)
     loop_gate_rank=16,
     eps=1e-6,
     seq_len=32768,
@@ -98,7 +98,7 @@ def softcap(x: torch.Tensor, cap: float) -> torch.Tensor:
 
 
 # --------------------------------------------------------------------------------------------- document indexing
-# FlashSWE: per-document causal boundary indexing across packed 32K windows (new doc after EOS 128001)
+# SWE-PreTrain: per-document causal boundary indexing across packed 32K windows (new doc after EOS 128001)
 def doc_boundaries(ids_2d: torch.Tensor):
     """ids [B, T] (CPU or GPU) -> cu_seqlens int32 over flattened B*T tokens (new doc at window start and after EOS)."""
     B, T = ids_2d.shape
@@ -849,7 +849,7 @@ class Block(nn.Module):
         self.post_attn_sconv = nn.Parameter(torch.zeros(sconv, 1, D))
         self.post_mlp_sconv = nn.Parameter(torch.zeros(sconv, 1, D))
 
-        # FlashSWE: dense Softcapped SwiGLU FFN (inter=672) replacing 128-expert SparseMoeBlock for iso-param dense ablation
+        # SWE-PreTrain: dense Softcapped SwiGLU FFN (inter=672) replacing 128-expert SparseMoeBlock for iso-param dense ablation
         self.gate_proj = nn.Linear(D, I, bias=False)
         self.up_proj = nn.Linear(D, I, bias=False)
         self.down_proj = nn.Linear(I, D, bias=False)
@@ -1094,7 +1094,7 @@ class Inkling2Mini(nn.Module):
 
 
 class _M:
-    """FlashSWE scoring model wrapper."""
+    """SWE-PreTrain scoring model wrapper."""
 
     def __init__(self, model: Inkling2Mini, tok, device: torch.device, context: int, num_passes: int | None = None):
         self.model, self.tok, self.device = model, tok, device

@@ -2,13 +2,13 @@
 
 Single-component ablation adding five untied `128,256 x 512` token value-embedding tables (`+328.34M` embedding parameters) and per-head input-conditioned gates (`2 * sigmoid(Linear([h[:, :6], ve[:, :6]], ve_gate))`, `+480` non-embedding parameters on layers `1..5`) from `modded-nanogpt` to `baselines/qwen3_130m`, with sparse active-row gradient all-reduce across `embed` and all five `value_embeds`.
 
-## Run with the Public FlashSWE Harness
+## Run with the Public SWE-PreTrain Harness
 
 ```bash
-FLASHSWE_TRAIN_SECONDS=36000 FLASHSWE_WALL_SECONDS=38000 \
-    python -m flashswe.judge --mode train \
+SWE_PRETRAIN_TRAIN_SECONDS=36000 SWE_PRETRAIN_WALL_SECONDS=38000 \
+    python -m swe_pretrain.judge --mode train \
     --submission baselines/arch/qwen3_plus_value_embeds \
-    --data ./flashswe_data --out ./runs/qwen3_plus_value_embeds
+    --data ./swe_pretrain_data --out ./runs/qwen3_plus_value_embeds
 ```
 
 ## Architecture Ablation Summary (`4,959` Steps, `16 x 32,768` Tokens/Step, `lr_mult = 1.0`)
@@ -26,4 +26,4 @@ See [`PORT.md`](PORT.md) for upstream sources, authorship, scaling choices, and 
 
 ## License
 
-MIT License, Copyright (c) 2026 FlashSWE authors; speedrun component adapted from `modded-nanogpt`, MIT License, Copyright (c) 2024 Keller Jordan (record contributors `@KoszarskyB`, `@photon_mz`, `@sisovicm`).
+MIT License, Copyright (c) 2026 SWE-PreTrain authors; speedrun component adapted from `modded-nanogpt`, MIT License, Copyright (c) 2024 Keller Jordan (record contributors `@KoszarskyB`, `@photon_mz`, `@sisovicm`).

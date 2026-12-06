@@ -15,8 +15,8 @@ from torch.distributed import init_process_group, destroy_process_group
 
 with open(sys.argv[0]) as f:
     code = f.read()
-from flashswe import clock  # FlashSWE port change (3): the judge's training clock
-import flashswe_common as NC  # FlashSWE port changes (1), (4), (9): FlashSWE data files, checkpoint saving, train_curve log
+from swe_pretrain import clock  # SWE-PreTrain port change (3): the judge's training clock
+import swe_pretrain_common as NC  # SWE-PreTrain port changes (1), (4), (9): SWE-PreTrain data files, checkpoint saving, train_curve log
 
 # -----------------------------------------------------------------------------
 # PyTorch nn.Module definitions for the GPT-2 model
@@ -170,7 +170,7 @@ class GPT(nn.Module):
 # Our own simple Distributed Data Loader
 
 def _peek_data_shard(filename):
-    # FlashSWE port change (1): a FlashSWE split dir (tokens.bin, uint32 Marin ids, no header) is one shard
+    # SWE-PreTrain port change (1): a SWE-PreTrain split dir (tokens.bin, uint32 Marin ids, no header) is one shard
     if os.path.isdir(filename):
         return len(NC.load_tokens(os.path.dirname(filename), os.path.basename(filename)))
     # only reads the header, returns header data
@@ -188,7 +188,7 @@ def _peek_data_shard(filename):
     return ntok # for now just return the number of tokens
 
 def _load_data_shard(filename):
-    if os.path.isdir(filename):  # FlashSWE port change (1): memory-mapped tokens.bin of the split
+    if os.path.isdir(filename):  # SWE-PreTrain port change (1): memory-mapped tokens.bin of the split
         return NC.load_tokens(os.path.dirname(filename), os.path.basename(filename))
     with open(filename, "rb") as f:
         # first read the header, which is 256 int32 integers (4 bytes each)
@@ -263,18 +263,18 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser()
     # file system input / output
-    # FlashSWE port change (1): the judge passes --data/--out/--seed; every other default below is the record's run.sh
-    parser.add_argument("--data", type=str, required=True, help="FlashSWE data dir with train/ dev/ tokenizer/")
-    parser.add_argument("--out", type=str, required=True, help="FlashSWE run dir: the final weights go here")
+    # SWE-PreTrain port change (1): the judge passes --data/--out/--seed; every other default below is the record's run.sh
+    parser.add_argument("--data", type=str, required=True, help="SWE-PreTrain data dir with train/ dev/ tokenizer/")
+    parser.add_argument("--out", type=str, required=True, help="SWE-PreTrain run dir: the final weights go here")
     parser.add_argument("--seed", type=int, default=0, help="accepted for the judge; unused (the record is unseeded)")
     parser.add_argument("--input_bin", type=str, default=None, help="input .bin to train on")
     parser.add_argument("--input_val_bin", type=str, default=None, help="input .bin to eval validation loss on")
     parser.add_argument("--output_dir", type=str, default="pylog124M", help="output directory to which to write logs and checkpoints")
     parser.add_argument("--model", type=str, default="d12", help="gpt2|gpt2-medium|gpt2-large|gpt2-xl|d12|d24|d36|d48")
     # token layout for each step of the optimization
-    parser.add_argument("--batch_size", type=int, default=2,  # FlashSWE 32K lock: 2 x 32768 per GPU = the recipe's 64 x 1024 (was 64)
+    parser.add_argument("--batch_size", type=int, default=2,  # SWE-PreTrain 32K lock: 2 x 32768 per GPU = the recipe's 64 x 1024 (was 64)
                          help="batch size, in units of #batch dimensions")
-    parser.add_argument("--sequence_length", type=int, default=32768,  # FlashSWE 32K lock (was 1024)
+    parser.add_argument("--sequence_length", type=int, default=32768,  # SWE-PreTrain 32K lock (was 1024)
                          help="sequence length")
     parser.add_argument("--total_batch_size", type=int, default=524288, help="total desired batch size, in units of #tokens")
     # workload (number of steps)
@@ -285,7 +285,7 @@ if __name__ == "__main__":
     parser.add_argument("--warmdown_iters", type=int, default=2048, help="learning rate warmdown iterations")
     parser.add_argument("--weight_decay", type=float, default=0.1, help="weight decay")
     # evaluation
-    parser.add_argument("--val_loss_every", type=int, default=0,  # FlashSWE 32K lock: fp32 32K val x 76 costs ~45 min unclocked wall time
+    parser.add_argument("--val_loss_every", type=int, default=0,  # SWE-PreTrain 32K lock: fp32 32K val x 76 costs ~45 min unclocked wall time
                         help="every how mant steps to evaluate val loss?")
     parser.add_argument("--val_max_steps", type=int, default=20, help="how many batches of val to average?")
     parser.add_argument("--save_every", type=int, default=5000, help="every how many steps to save the checkpoint")
@@ -297,7 +297,7 @@ if __name__ == "__main__":
 
     # args error checking and convenience variables
     B, T = args.batch_size, args.sequence_length
-    assert 1 <= T <= 32768  # FlashSWE 32K lock (was 1024)
+    assert 1 <= T <= 32768  # SWE-PreTrain 32K lock (was 1024)
     assert args.model in {"d12", "d24", "d36", "d48"}
 
     # set up DDP (distributed data parallel). torchrun sets this env variable
@@ -376,7 +376,7 @@ if __name__ == "__main__":
             pass
 
     timings = []
-    _train_curve = []  # FlashSWE port change (9): keep GPU loss tensors per step; write train_curve.jsonl after loop
+    _train_curve = []  # SWE-PreTrain port change (9): keep GPU loss tensors per step; write train_curve.jsonl after loop
     for step in range(args.num_iterations + 1):
         t0 = time.time()
         last_step = (step == args.num_iterations)
@@ -448,7 +448,7 @@ if __name__ == "__main__":
         if step > 0 and step > args.num_iterations - 20:
             timings.append(t1-t0)
 
-        if not go:  # FlashSWE clock budget spent (3600 s for the speedrun port; only a shortened smoke reaches it)
+        if not go:  # SWE-PreTrain clock budget spent (3600 s for the speedrun port; only a shortened smoke reaches it)
             break
 
     # print the average of the last 20 timings, to get something smooth-ish
@@ -458,7 +458,7 @@ if __name__ == "__main__":
 
     # -------------------------------------------------------------------------
 
-    if master_process:  # FlashSWE port changes (4), (9): final weights and per-step train_curve.jsonl go to --out
+    if master_process:  # SWE-PreTrain port changes (4), (9): final weights and per-step train_curve.jsonl go to --out
         for _st, _ts, _ls in _train_curve:
             NC.log_train_point(args.out, _st, _ls, train_seconds=_ts)
         c = model_config

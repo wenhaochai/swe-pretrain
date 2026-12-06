@@ -12,8 +12,8 @@ from pathlib import Path
 import argparse
 import itertools
 import numpy as np
-from flashswe import clock  # FlashSWE port change (3): the judge's training clock
-import flashswe_common as NC  # FlashSWE port changes (1), (4): FlashSWE data files, checkpoint saving
+from swe_pretrain import clock  # SWE-PreTrain port change (3): the judge's training clock
+import swe_pretrain_common as NC  # SWE-PreTrain port changes (1), (4): SWE-PreTrain data files, checkpoint saving
 
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 import torch
@@ -395,7 +395,7 @@ class GPT(nn.Module):
 
     def create_blockmasks(self, input_seq: Tensor, sliding_window_num_blocks: Tensor):
         BLOCK_SIZE = 128
-        docs = (input_seq == NC.BOS).cumsum(0)  # FlashSWE port change (1): sessions start with BOS 128000
+        docs = (input_seq == NC.BOS).cumsum(0)  # SWE-PreTrain port change (1): sessions start with BOS 128000
 
         def document_causal(b, h, q_idx, kv_idx):
             causal_mask = q_idx >= kv_idx
@@ -431,7 +431,7 @@ class GPT(nn.Module):
                 mask_mod=document_causal,
             )
         # Long-short SWA block masks by @leloykun & @YouJiacheng, adapated from suggestion by @Grad62304977, following Gemma 2 paper
-        # FlashSWE 32K lock (8): both long and short attention windows are fixed at 32,768 tokens (256 blocks)
+        # SWE-PreTrain 32K lock (8): both long and short attention windows are fixed at 32,768 tokens (256 blocks)
         bm = build_bm(sliding_window_num_blocks)
         return bm, bm
 
@@ -470,7 +470,7 @@ class GPT(nn.Module):
 # Our own simple Distributed Data Loader
 
 def _load_data_shard(file: Path):
-    if file.is_dir():  # FlashSWE port change (1): memory-mapped tokens.bin (uint32 Marin ids) of the split
+    if file.is_dir():  # SWE-PreTrain port change (1): memory-mapped tokens.bin (uint32 Marin ids) of the split
         return NC.load_tokens(str(file.parent), file.name)
     header = torch.from_file(str(file), False, 256, dtype=torch.int32) # header is 256 int32
     assert header[0] == 20240520, "magic number mismatch in the data .bin file"
@@ -487,7 +487,7 @@ def distributed_data_generator(filename_pattern: str, batch_size: int, rank : in
     files = [Path(filename_pattern)] if os.path.isdir(filename_pattern) else [Path(file) for file in sorted(glob.glob(filename_pattern))]
     assert batch_size % world_size == 0
     local_batch_size = batch_size // world_size
-    file_iter = itertools.cycle(files)  # FlashSWE port change (7): safe wrap-around over single split shard
+    file_iter = itertools.cycle(files)  # SWE-PreTrain port change (7): safe wrap-around over single split shard
     tokens, pos = _load_data_shard(next(file_iter)), 0
     while True:
         if pos + batch_size + 1 >= len(tokens):
@@ -510,19 +510,19 @@ class Hyperparameters:
     train_files = "data/fineweb10B/fineweb_train_*.bin" # input .bin to train on
     val_files = "data/fineweb10B/fineweb_val_*.bin" # input .bin to eval validation loss on
     val_tokens = 10485760 # how many tokens of validation data? it's important to keep this fixed for consistent comparisons
-    train_seq_len = 32*1024 # FlashSWE 32K lock (was 48*1024)
-    val_seq_len = 32*1024 # FlashSWE 32K lock (was 4*64*1024)
-    grad_accum_steps = 2 # FlashSWE 32K lock: round(49152 / 32768) = 2 seqs/GPU -> 524,288 tokens/step (+33.3% vs 393,216)
+    train_seq_len = 32*1024 # SWE-PreTrain 32K lock (was 48*1024)
+    val_seq_len = 32*1024 # SWE-PreTrain 32K lock (was 4*64*1024)
+    grad_accum_steps = 2 # SWE-PreTrain 32K lock: round(49152 / 32768) = 2 seqs/GPU -> 524,288 tokens/step (+33.3% vs 393,216)
     # optimization
     num_iterations = 1770 # number of iterations to run
     cooldown_frac = 0.4 # fraction of training spent cooling down the learning rate
     # architecture
-    vocab_size = NC.VOCAB # FlashSWE port change (2): Marin vocab 128256 (was 50257)
+    vocab_size = NC.VOCAB # SWE-PreTrain port change (2): Marin vocab 128256 (was 50257)
     # evaluation and logging
     val_loss_every = 125 # every how many steps to evaluate val loss? 0 for only at the end
     save_checkpoint = False
 args = Hyperparameters()
-# FlashSWE port change (1): the judge passes --data/--out/--seed
+# SWE-PreTrain port change (1): the judge passes --data/--out/--seed
 _ap = argparse.ArgumentParser()
 _ap.add_argument("--data", required=True)
 _ap.add_argument("--out", required=True)
@@ -541,7 +541,7 @@ torch.cuda.set_device(device)
 dist.init_process_group(backend="nccl", device_id=device)
 dist.barrier()
 master_process = (rank == 0) # this process will do logging, checkpointing etc.
-clock.init(_nt.out)  # FlashSWE: after init_process_group, so the clock header records the world size
+clock.init(_nt.out)  # SWE-PreTrain: after init_process_group, so the clock header records the world size
 
 # begin logging
 logfile = None
@@ -616,7 +616,7 @@ def get_lr(step: int):
 def get_window_size_blocks_helper(window_size: int):
     return torch.tensor(window_size // 128, dtype=torch.int32, pin_memory=True).cuda(non_blocking=True)
 def get_window_size_blocks(step: int):
-    # FlashSWE 32K lock (8): attention window fixed at 32,768 tokens (256 blocks) from step 0 (no window warmup)
+    # SWE-PreTrain 32K lock (8): attention window fixed at 32,768 tokens (256 blocks) from step 0 (no window warmup)
     return get_window_size_blocks_helper(args.train_seq_len)
 
 model: nn.Module = torch.compile(model, dynamic=False)
@@ -683,7 +683,7 @@ for step in range(train_steps + 1):
         t0 = time.perf_counter()
 
     if last_step:
-        if master_process:  # FlashSWE port change (4): save the final weights to --out
+        if master_process:  # SWE-PreTrain port change (4): save the final weights to --out
             NC.save_ckpt(_nt.out, NC.strip_prefix(model.state_dict()),
                          dict(gpt_config=dict(vocab_size=args.vocab_size, num_layers=12, num_heads=6, model_dim=768,
                                               max_seq_len=max(args.train_seq_len, args.val_seq_len)),
@@ -720,10 +720,10 @@ for step in range(train_steps + 1):
     # logging
     approx_training_time_ms = training_time_ms + 1000 * (time.perf_counter() - t0)
     print0(f"step:{step+1}/{train_steps} train_time:{approx_training_time_ms:.0f}ms step_avg:{approx_training_time_ms/(step + 1):.2f}ms", console=True)
-    if not go:  # FlashSWE clock budget spent
+    if not go:  # SWE-PreTrain clock budget spent
         train_steps = step + 1  # run last_step validation and save on next iteration
 
-if _train_curve:  # FlashSWE training-loss log (9): average across ranks and write <out>/train_curve.jsonl after clocked loop
+if _train_curve:  # SWE-PreTrain training-loss log (9): average across ranks and write <out>/train_curve.jsonl after clocked loop
     _curve_losses = torch.stack([_l.float() for _, _, _l in _train_curve])
     dist.all_reduce(_curve_losses, op=dist.ReduceOp.AVG)
     if master_process:

@@ -1,4 +1,4 @@
-# Speedrun #3: 2024-10-04_Muon (Introduced the Muon optimizer, 24.9 min), FlashSWE port (32K context lock)
+# Speedrun #3: 2024-10-04_Muon (Introduced the Muon optimizer, 24.9 min), SWE-PreTrain port (32K context lock)
 
 - Record: Introduced the Muon optimizer (`2024-10-04_Muon`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #03 (24.9 minutes)
@@ -25,13 +25,13 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a FlashSWE split dir and memory-map its `tokens.bin`
+1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a SWE-PreTrain split dir and memory-map its `tokens.bin`
    (uint32 Marin ids) as one shard; `DistributedDataLoader` treats a directory as a single-shard list and casts slices
    via `int64` to `torch.long`. Batching is the recipe's own (contiguous tokens per rank, no document alignment or
    document mask). CLI defaults match `orig_run.sh`; `--data`, `--out`, and `--seed` are added (`--seed` accepted and
    unused: the record is unseeded).
 2. Vocab 128256 (`NC.VOCAB`) in place of 50257 (the recipe does not pad 50257; 128256 is already a multiple of 128).
-3. FlashSWE clock: `clock.init(args.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
+3. SWE-PreTrain clock: `clock.init(args.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
    `TRAINING SECTION`. If the budget is spent early, `args.num_iterations = step + 1` runs the final validation and save
    on the next pass.
 4. Saving: `torch.save('logs/%s/state_step%06d.pt')` becomes `NC.save_ckpt(args.out, ...)` on rank 0.

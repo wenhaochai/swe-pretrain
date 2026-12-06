@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the slowrun tiny #13 port (fp8 MTP + full-layer XSA, qlabs-eng/slowrun 9732ac29 tiny/train.py).
+"""SWE-PreTrain scoring interface for the slowrun tiny #13 port (fp8 MTP + full-layer XSA, qlabs-eng/slowrun 9732ac29 tiny/train.py).
 The model code is copied from orig_train.py (without importing cuda_kernels so CPU and single-GPU scoring work cleanly);
 scoring uses the recipe's own SDPA path of flash_attn_func. Context = 32768 (RULE_32K.md)."""
 from dataclasses import asdict, dataclass
@@ -8,7 +8,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
 DEPTH, N_EMBD, N_HEAD = 16, 1024, 8
 MAX_SEQ_LEN = NC.CONTEXT_32K

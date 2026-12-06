@@ -1,4 +1,4 @@
-# Speedrun #40: 2025-10-04_Backout (2.358 min), FlashSWE port (32K lock)
+# Speedrun #40: 2025-10-04_Backout (2.358 min), SWE-PreTrain port (32K lock)
 
 - Record: Backout, misc hyperparameter tuning, optimize lambda padding (`2025-10-04_Backout`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #40 (2.358 minutes)
@@ -20,8 +20,8 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader (`_flashswe_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
-   via `flashswe_common` (`uint32` memmap, `BOS_ID = 128000`). Replaces `BOSFinder` + `DataPreloader` partial shard scan
+1. Data loader (`_swe_pretrain_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
+   via `swe_pretrain_common` (`uint32` memmap, `BOS_ID = 128000`). Replaces `BOSFinder` + `DataPreloader` partial shard scan
    with `BOSFinder.next_batch` greedy chunk packing over `NC.chunk_offsets` for BOS-aligned 32K training sequences and contiguous
    slices for validation. Adds `--data`, `--out`, `--seed` CLI arguments (`--seed 0` keeps the record's unseeded run;
    non-zero seeds `torch.manual_seed`). Validation stays (every 250 steps and final step on `dev/tokens.bin`,
@@ -44,7 +44,7 @@
      semantics).
    - Binds the startup dummy `.backward()` tensor to `LOCAL_RANK` instead of rank 0, and creates parent directories for
      `logfile` (`os.makedirs(os.path.dirname(logfile), exist_ok=True)`).
-7. Wrap-around: `_flashswe_data_generator` wraps `idx` / `pos` to 0 at epoch end (not reached in 2,330 steps:
+7. Wrap-around: `_swe_pretrain_data_generator` wraps `idx` / `pos` to 0 at epoch end (not reached in 2,330 steps:
    610.8M < 2.07B train tokens).
 8. 32K lock (`docs/PORTING_32K.md`):
    - `train_max_seq_len` = 32,768 (was `128 * 16 = 2,048`).

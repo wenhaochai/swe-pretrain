@@ -1,4 +1,4 @@
-"""CPU tests of the FlashSWE harness: windowing, BPB math, roundtrip, causal check, clock.
+"""CPU tests of the SWE-PreTrain harness: windowing, BPB math, roundtrip, causal check, clock.
 
   python -m unittest discover -s tests -v
 """
@@ -14,7 +14,7 @@ import unittest
 import numpy as np
 import torch
 
-from flashswe import bpb, score
+from swe_pretrain import bpb, score
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SUB = os.path.join(HERE, "tiny_sub")
@@ -144,7 +144,7 @@ class BPBMath(unittest.TestCase):
             write_sessions(d, [t for t in TEXTS if t])
             env = dict(os.environ, PYTHONPATH=REPO, CUDA_VISIBLE_DEVICES="", PYTHONDONTWRITEBYTECODE="1")
             p1 = subprocess.run(
-                [sys.executable, "-m", "flashswe.score", "--submission", "./rel_sub", "--ckpt", "./rel_ckpt",
+                [sys.executable, "-m", "swe_pretrain.score", "--submission", "./rel_sub", "--ckpt", "./rel_ckpt",
                  "--sessions", "./sessions.jsonl.gz", "--out", "./sub_out/res.json", "--gpus", "2"],
                 cwd=d, env=env, capture_output=True, text=True, check=True,
             )
@@ -152,7 +152,7 @@ class BPBMath(unittest.TestCase):
                 r1 = json.load(f)
             self.assertTrue(r1["roundtrip_check"] and r1["causal_check"], (r1, p1.stdout, p1.stderr))
             p2 = subprocess.run(
-                [sys.executable, "-m", "flashswe.score", "--submission", "./rel_sub", "--ckpt", "./rel_ckpt",
+                [sys.executable, "-m", "swe_pretrain.score", "--submission", "./rel_sub", "--ckpt", "./rel_ckpt",
                  "--sessions", "./sessions.jsonl.gz", "--gpus", "2"],
                 cwd=d, env=env, capture_output=True, text=True, check=True,
             )
@@ -191,17 +191,17 @@ class Checks(unittest.TestCase):
 class Clock(unittest.TestCase):
     def test_clock_stops_after_budget(self):
         with tempfile.TemporaryDirectory() as d:
-            code = ("import time; from flashswe import clock\n"
+            code = ("import time; from swe_pretrain import clock\n"
                     f"clock.init({d!r})\n"
                     "n = 0\n"
                     "while True:\n"
                     "    clock.start(); time.sleep(0.02); n += 1\n"
                     "    if not clock.stop(): break\n"
                     "print(n)\n")
-            env = dict(os.environ, FLASHSWE_TRAIN_SECONDS="0.2", PYTHONPATH=REPO)
+            env = dict(os.environ, SWE_PRETRAIN_TRAIN_SECONDS="0.2", PYTHONPATH=REPO)
             out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True)
             n = int(out.stdout.strip())
-            from flashswe import clock
+            from swe_pretrain import clock
             c = clock.read(os.path.join(d, "clock.jsonl"))
             self.assertEqual(c["steps"], n)
             self.assertTrue(c["ended"])
@@ -215,7 +215,7 @@ class PackagingAndDownload(unittest.TestCase):
     def test_pack_is_deterministic(self):
         import importlib.util
         import shutil
-        spec = importlib.util.spec_from_file_location("flashswe_pack", os.path.join(REPO, "scripts", "pack.py"))
+        spec = importlib.util.spec_from_file_location("swe_pretrain_pack", os.path.join(REPO, "scripts", "pack.py"))
         pack_mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(pack_mod)
         with tempfile.TemporaryDirectory() as d:

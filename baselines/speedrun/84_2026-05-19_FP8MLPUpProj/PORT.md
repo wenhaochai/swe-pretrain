@@ -1,4 +1,4 @@
-# Speedrun #84: 2026-05-19_FP8MLPUpProj, FlashSWE 32K port
+# Speedrun #84: 2026-05-19_FP8MLPUpProj, SWE-PreTrain 32K port
 
 - Record: [FP8 on MLP up-projection forward pass]() (`2026-05-19_FP8MLPUpProj`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #84 (1.320 minutes)
@@ -26,12 +26,12 @@
    - `GPT(vocab_size=128256)` sizes `lm_head`, `embed`, and `value_embeds` (`5 * 128256 * 768`).
    - `Hyperparameters.bigram_vocab_size` resized proportionally from `50304 * 5` (`251,520`) to `128256 * 5` (`641,280`, 80,160 rows/rank across 8 GPUs).
    - `triton_kernels.py`: `CE_KERNEL_VOCAB_SIZE` resized from `50304` to `128256`.
-3. FlashSWE clock (`train.py`).
+3. SWE-PreTrain clock (`train.py`).
    - `clock.init(--out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step in the training section (1,485 clocked steps). Compile/kernel warmup (whose weight and optimizer updates are reset to `initial_state`) and validation stay outside the clock.
-4. Saving (`train.py`, `_flashswe_save`).
-   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `flashswe_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt`, `config.json` (architecture, YaRN state, dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
+4. Saving (`train.py`, `_swe_pretrain_save`).
+   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `swe_pretrain_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt`, `config.json` (architecture, YaRN state, dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
 5. `model.py` (scoring interface).
-   - Plain-PyTorch transcription of `GPT.forward` in eval mode (`self.training == False`), including paired-head RoPE and interleaving on `[0, 2, 5, 9]`, partial key offset on `[3, 10]`, single saved-activation backout at layer 7, right-padded per-segment causal SDPA (`NC.doc_causal_sdpa` over `NC.pack_chunk_doc_splits`, isolating `BOS` and post-`EOS` document boundaries while keeping SDPA shape/strides/backend invariant on `causal_check`), bf16 `relu(x @ W1^T)^2 @ W2`, and row-chunked `lm_head + softcap` via `flashswe_common.chunked_logits` (with zero-copy `[None]` batch view for `B = 1`). `context = 32768`, `bos_id = 128000`.
+   - Plain-PyTorch transcription of `GPT.forward` in eval mode (`self.training == False`), including paired-head RoPE and interleaving on `[0, 2, 5, 9]`, partial key offset on `[3, 10]`, single saved-activation backout at layer 7, right-padded per-segment causal SDPA (`NC.doc_causal_sdpa` over `NC.pack_chunk_doc_splits`, isolating `BOS` and post-`EOS` document boundaries while keeping SDPA shape/strides/backend invariant on `causal_check`), bf16 `relu(x @ W1^T)^2 @ W2`, and row-chunked `lm_head + softcap` via `swe_pretrain_common.chunked_logits` (with zero-copy `[None]` batch view for `B = 1`). `context = 32768`, `bos_id = 128000`.
 6. Compatibility (`train.py`, `triton_kernels.py`), no change of the algorithm.
    - `get_kernel('kernels-community/flash-attn3', version=1)` specifies `version=1` for `kernels 0.19` with the offline HF cache.
    - `triton_kernels.py`: at `VOCAB_SIZE = 128256`, a bf16 shared-memory sigmoid row (`250.5 KB`) exceeds H100's 227 KB per-block limit; when `VOCAB_SIZE * 2 > 227 KB`, `CE_SMEM` is disabled and the kernel recomputes the identical bf16 sigmoid value from `logits`, with `int64_t` row offsets (`65536 * 128256 > 2^32`), `CUDA_HOME` / `/usr/local/cuda-12.8/include` header lookup, and the unused 16.8 GB `logits` tensor dropped from `save_for_backward`.
@@ -51,7 +51,7 @@
      - Total across 1,485 steps: `394,526,720 -> 526,123,008` tokens (**1.3336x**, +33.36%).
    - Scoring `model.py` sets `CONTEXT = 32768`.
 9. Training-loss log (`docs/PORTING_32K.md`).
-   - Each clocked step records its detached GPU training loss (nats/token) and `clock.total()` after `clock.stop()`; after the training loop ends, losses are all-reduced (`AVG` across 8 ranks) and rank 0 writes all 1,485 steps to `<out>/train_curve.jsonl` via `flashswe_common.log_train_point`.
+   - Each clocked step records its detached GPU training loss (nats/token) and `clock.total()` after `clock.stop()`; after the training loop ends, losses are all-reduced (`AVG` across 8 ranks) and rank 0 writes all 1,485 steps to `<out>/train_curve.jsonl` via `swe_pretrain_common.log_train_point`.
 
 Optional upstream `--run_evals` (`evals.hellaswag`) remains `False` by default and is not bundled in this port.
 

@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #2 port (2024-06-06_AdamW). The model classes are copied unchanged from
+"""SWE-PreTrain scoring interface for the speedrun #2 port (2024-06-06_AdamW). The model classes are copied unchanged from
 orig_train.py (modded-nanogpt 7751345, train_gpt2.py); logits_full() runs the same forward on every position (the
 original forward computes the lm_head only on the last position when targets is None). Context = 32768 (32K lock)."""
 import math
@@ -9,9 +9,9 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
-CONTEXT = 32768  # FlashSWE 32K lock
+CONTEXT = 32768  # SWE-PreTrain 32K lock
 
 class Rotary(torch.nn.Module):
     def __init__(self, dim, base=10000):

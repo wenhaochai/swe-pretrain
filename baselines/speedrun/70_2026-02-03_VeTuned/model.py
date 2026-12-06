@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #70 port (2026-02-03_VeTuned).
+"""SWE-PreTrain scoring interface for the speedrun #70 port (2026-02-03_VeTuned).
 
 Plain-PyTorch transcription of the record's eval forward (GPT.forward with self.training == False):
 shifted .01...234 value-embedding layout and g(cat(x[:6], ve[:6])) gate on non-paired heads,
@@ -12,7 +12,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
 CONTEXT = 32768
 
@@ -241,7 +241,7 @@ class GPT(nn.Module):
     @torch.no_grad()
     def logits_1d(self, input_seq: Tensor) -> Tensor:
         T = input_seq.numel()
-        doc_splits = NC.pack_chunk_doc_splits(input_seq)  # FlashSWE: causal BOS / post-EOS document segmentation
+        doc_splits = NC.pack_chunk_doc_splits(input_seq)  # SWE-PreTrain: causal BOS / post-EOS document segmentation
 
         skip_connections = []
         skip_in = [3]

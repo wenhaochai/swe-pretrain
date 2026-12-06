@@ -1,4 +1,4 @@
-# Slowrun tiny #10: Add document-level shuffling (val loss 3.332, 14.7 min), FlashSWE port (32K context lock)
+# Slowrun tiny #10: Add document-level shuffling (val loss 3.332, 14.7 min), SWE-PreTrain port (32K context lock)
 
 - Record: Add document-level shuffling
 - Track and number: NanoGPT Slowrun Tiny Track (15 min), #10 (val loss 3.332, 14.7 mins)
@@ -15,9 +15,9 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. When given a FlashSWE split dir, `DataLoader` builds `self.doc_tokens` and `self.default_shuffle_seed` from `tokens.bin` + `offsets.npy` (`_flashswe_docs`): train takes the 100M-token session subset (`NC.slowrun_subset`: 2,297 sessions, 99,967,098 tokens) and splits sessions > 32,768 into consecutive `<= 32,768` chunks (`NC.chunk_offsets`; each chunk is a document in `doc_tokens`, BOS 128000 only at session starts, `default_shuffle_seed = 43`); validation takes the first 10,000,000 tokens of `dev/tokens.bin` chunked at 32,768 (`default_shuffle_seed = 42`, `doc_shuffle=False`). `BOS_ID = 128000` (`NC.BOS`) replaces `50256`. `--data/--out/--seed` are added (`42 + --seed`).
+1. Data loader. When given a SWE-PreTrain split dir, `DataLoader` builds `self.doc_tokens` and `self.default_shuffle_seed` from `tokens.bin` + `offsets.npy` (`_swe_pretrain_docs`): train takes the 100M-token session subset (`NC.slowrun_subset`: 2,297 sessions, 99,967,098 tokens) and splits sessions > 32,768 into consecutive `<= 32,768` chunks (`NC.chunk_offsets`; each chunk is a document in `doc_tokens`, BOS 128000 only at session starts, `default_shuffle_seed = 43`); validation takes the first 10,000,000 tokens of `dev/tokens.bin` chunked at 32,768 (`default_shuffle_seed = 42`, `doc_shuffle=False`). `BOS_ID = 128000` (`NC.BOS`) replaces `50256`. `--data/--out/--seed` are added (`42 + --seed`).
 2. Vocab 128,256 (`NC.VOCAB`) in place of 50,257 (already a multiple of 64). `token_bytes` (validation BPB only) comes from `_marin_token_bytes` (BOS/EOS = 0 bytes). `import tiktoken` is removed.
-3. FlashSWE clock: `clock.init(args.out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step. Training stops when the 900 s budget is spent.
+3. SWE-PreTrain clock: `clock.init(args.out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step. Training stops when the 900 s budget is spent.
 4. Saving: replaces the final `torch.save(..., artifact_model_path)` with `NC.save_ckpt(args.out, ...)` on rank 0 and removes temporary `late_ckpt_paths` files.
 5. `model.py`: copies the recipe's model classes, uses the SDPA path for `flash_attn_func`, evaluates `lm_head` + softcap in row chunks via `NC.chunked_logits`, runs under bf16 autocast on CUDA with `wte` in bf16, and exposes `load(ckpt_dir, device)` with `context = 32768`.
 6. Compat fixes: `_load_fa3()` loads `get_kernel('kernels-community/flash-attn3', version=1).flash_attn_interface` (`kernels 0.19` offline compatibility on `torch 2.10.0+cu128`). `--device-batch-size` default set to `1` (`grad_accum_steps = 2` -> `TOTAL_BATCH_SIZE = 524,288` unchanged, avoiding 80 GiB OOM at `B = 2`).

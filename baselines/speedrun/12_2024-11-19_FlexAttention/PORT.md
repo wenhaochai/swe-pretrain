@@ -1,4 +1,4 @@
-# Speedrun #12: 2024-11-19_FlexAttention (1024-ctx dense causal attention -> 64K-ctx FlexAttention, 5.03 min), FlashSWE port (32K context lock)
+# Speedrun #12: 2024-11-19_FlexAttention (1024-ctx dense causal attention -> 64K-ctx FlexAttention, 5.03 min), SWE-PreTrain port (32K context lock)
 
 - Record: 1024-ctx dense causal attention → 64K-ctx FlexAttention (`2024-11-19_FlexAttention`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #12 (5.03 minutes)
@@ -19,13 +19,13 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a FlashSWE split dir and memory-map `tokens.bin` (uint32)
+1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a SWE-PreTrain split dir and memory-map `tokens.bin` (uint32)
    as one shard; batching is the recipe's (contiguous `T` tokens per rank, no alignment). The document mask uses
    `idx == 128000` (BOS, the first token of every session) in place of `idx == 50256`. argparse for
    `--data/--out/--seed` is added after the `Hyperparameters` dataclass (all other hyperparameters unchanged; `--seed`
    unused: the record is unseeded).
 2. Vocab 128256 in place of 50304 (the recipe pads 50257 to a multiple of 128; 128256 is one).
-3. FlashSWE clock around the TRAINING SECTION. If the budget were spent early the loop sets num_iterations to the next
+3. SWE-PreTrain clock around the TRAINING SECTION. If the budget were spent early the loop sets num_iterations to the next
    step so the recipe's last-step validation and save run (never reached with 3600 s).
 4. Saving: the last-step `torch.save(logs/<run>/state_step*.pt)` (weights + optimizer state) becomes `save_ckpt(--out)`
    of the weights.

@@ -1,6 +1,6 @@
-"""FlashSWE scoring interface for speedrun #91 (2026-08-06-CanonicalMasking, 32K context lock).
+"""SWE-PreTrain scoring interface for speedrun #91 (2026-08-06-CanonicalMasking, 32K context lock).
 
-load(out, device) -> flashswe_common.Model. Plain-PyTorch transcription of GPT.forward in eval mode (self.training False),
+load(out, device) -> swe_pretrain_common.Model. Plain-PyTorch transcription of GPT.forward in eval mode (self.training False),
 with the validation-only GPT-2 canonical token mask dropped for the Marin vocabulary.
 """
 import math
@@ -9,7 +9,7 @@ import os
 import torch
 import torch.nn.functional as F
 
-from flashswe_common import BOS, EOS, CONTEXT_32K, Model, chunked_logits, load_ckpt, pack_chunk_doc_ids
+from swe_pretrain_common import BOS, EOS, CONTEXT_32K, Model, chunked_logits, load_ckpt, pack_chunk_doc_ids
 
 PAIRED_HEAD_LAYERS = (0, 2, 5, 9)
 CACHE_LAYERS = (3, 7)
@@ -19,7 +19,7 @@ KEY_OFFSET_LAYERS = frozenset((3, 10))
 QK_EPS = 1.1920928955078125e-7
 DC_WINDOW = 112
 
-CONTEXT = int(os.environ.get("FLASHSWE_CONTEXT", str(CONTEXT_32K)))
+CONTEXT = int(os.environ.get("SWE_PRETRAIN_CONTEXT", str(CONTEXT_32K)))
 
 
 def norm(x):
@@ -31,7 +31,7 @@ def bigram_hash(x, bg_vocab_size):
     out = x.to(torch.int32).clone()
     out[0] = mod
     if out.numel() > 1:
-        # FlashSWE: hash (mod, x[1]) at position 1 to match get_bigram_hash in train.py
+        # SWE-PreTrain: hash (mod, x[1]) at position 1 to match get_bigram_hash in train.py
         out[1:] = torch.bitwise_xor(36313 * out[1:], 27191 * out[:-1]) % mod
     return out.to(torch.int64)
 
@@ -362,7 +362,7 @@ def load(out, device):
 
 def _cpu_check_tiny(out, tok_path):
     """Build a small random record-#91 checkpoint for recipes/common/cpu_check.py."""
-    from flashswe_common import VOCAB, save_ckpt
+    from swe_pretrain_common import VOCAB, save_ckpt
     V, D, H, hd, qk_dim, L = VOCAB, 768, 6, 128, 96, 11
     bgV, bg_dim = 4096, 768
     bf = torch.bfloat16

@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #24 port (2025-05-30_noallreduce).
+"""SWE-PreTrain scoring interface for the speedrun #24 port (2025-05-30_noallreduce).
 The model classes are copied from orig_train.py (records/track_1_short/2025-05-30_noallreduce/
 8054c239-3a18-499e-b0c8-dbd27cb4b3ab.txt, PR #102 merged commit 3e121a6). In eval mode (self.training == False)
 CastedLinear runs bf16 F.linear without FP8, CausalSelfAttention replaces flex_attention(..., block_mask, scale=0.12)
@@ -9,9 +9,9 @@ import torch
 from torch import Tensor, nn
 import torch.nn.functional as F
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
-CONTEXT = 32768  # FlashSWE 32K lock
+CONTEXT = 32768  # SWE-PreTrain 32K lock
 
 
 def norm(x: Tensor):

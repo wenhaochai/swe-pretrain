@@ -1,6 +1,6 @@
-"""GAU++ (`gau_pp`): multi-head hybrid Gated Attention Unit trunk for the FlashSWE ~130M architecture ablation.
+"""GAU++ (`gau_pp`): multi-head hybrid Gated Attention Unit trunk for the SWE-PreTrain ~130M architecture ablation.
 
-Source: multi-head hybrid GAU (`MHGAU`) trunk and `DualSurface` lexical slice sharing developed by the FlashSWE
+Source: multi-head hybrid GAU (`MHGAU`) trunk and `DualSurface` lexical slice sharing developed by the SWE-PreTrain
 speedrun autoresearch agents (extending Gated Attention Units, Hua et al., 2022, arXiv:2202.10447). This module ports
 the architecture trunk in eager PyTorch (matching the fused Triton kernel semantics), scaled to `d_model = 512` and
 `22.93M` non-embedding parameters (`6` layers, `8` heads of `64`, `mlp_dim = 1,120`) under the `baselines/qwen3_130m`
@@ -106,7 +106,7 @@ def holo_scan(xr, xi, keep, ar, ai, levels: int):
 
 
 def holo_apply(qf, kf, ve_f, keep, holo_logit, sc_q, sc_k, atom_q, atom_k, levels: int):
-    """# FlashSWE: Holo-PPM + AtomBridge on dims 32..63 (10-level parallel Hillis-Steele complex leaky scan)."""
+    """# SWE-PreTrain: Holo-PPM + AtomBridge on dims 32..63 (10-level parallel Hillis-Steele complex leaky scan)."""
     N, H, _ = qf.shape
     q_sz = H // 4
     q_hi = qf[:, :, 32:] + atom_q.view(1, H, 1) * ve_f[:, :, 32:]
@@ -132,7 +132,7 @@ def gau_pre(x, x0, skip, r_scale, x0_scale, skip_scale, ln, wu, wv, wq, wk, wve,
             holo_logit, holo_sq, holo_sk, atom_q, atom_k, cos, sin, keep, log_pos,
             H: int, KV: int, hd: int, r_dim: int, veg_dim: int, do_shift: bool, use_holo: bool, use_lexmix_v: bool,
             levels: int, eps: float):
-    """# FlashSWE: eager GAU++ pre-attention projections, LexMix-V, QK RMSNorm, partial RoPE, recency, and Holo-PPM."""
+    """# SWE-PreTrain: eager GAU++ pre-attention projections, LexMix-V, QK RMSNorm, partial RoPE, recency, and Holo-PPM."""
     N = x.shape[0]
     dt = x.dtype
     x_in = x * r_scale.to(dt) + x0 * x0_scale.to(dt)
@@ -174,7 +174,7 @@ def gau_pre(x, x0, skip, r_scale, x0_scale, skip_scale, ln, wu, wv, wq, wk, wve,
 
 def gau_post(x, u, av, v, diag_beta, wo, ln_post, w_ctw0, b_ctw0, w_ctw1, b_ctw1, s_iso, KV: int, hd: int,
              eps: float):
-    """# FlashSWE: eager GAU++ post-attention readout with two gate groups per head and IsoCTW bypass."""
+    """# SWE-PreTrain: eager GAU++ post-attention readout with two gate groups per head and IsoCTW bypass."""
     N = x.shape[0]
     dt = x.dtype
     av_f, v_f = av.float(), v.float()
@@ -233,7 +233,7 @@ def varlen_attn(q, k, v, cu_seqlens, max_seqlen: int, window: int):
     if q.is_cuda:
         kw = dict(causal=True)
         if window > 0:
-            kw["window_size"] = (window, 0)   # FlashSWE: causal sliding window (keys at distance <= window)
+            kw["window_size"] = (window, 0)   # SWE-PreTrain: causal sliding window (keys at distance <= window)
         o = fa3().flash_attn_varlen_func(q, k, v, cu_seqlens, cu_seqlens, max_seqlen, max_seqlen, **kw)
         return o[0] if isinstance(o, tuple) else o
     return _sdpa_varlen(q, k, v, cu_seqlens, window)
@@ -299,7 +299,7 @@ class GAUPPLayer(nn.Module):
 
     @torch.no_grad()
     def init_vectors(self):
-        """# FlashSWE: GAU++ vector parameter initialization and LexSym Q->K NoPE copy."""
+        """# SWE-PreTrain: GAU++ vector parameter initialization and LexSym Q->K NoPE copy."""
         c, H = self.c, self.H
         self.ve_gate.zero_()
         self.diag_beta.copy_(torch.linspace(c["diag_beta_low"], c["diag_beta_high"], 2).repeat(H))
@@ -364,7 +364,7 @@ class GAUPP(nn.Module):
 
     @torch.no_grad()
     def init_weights(self, seed):
-        """# FlashSWE: baseline Qwen3 130M matrix init (truncated normal (-3, 3) / sqrt(fan_in); shared embed/lm_head draw)
+        """# SWE-PreTrain: baseline Qwen3 130M matrix init (truncated normal (-3, 3) / sqrt(fan_in); shared embed/lm_head draw)
         paired with GAU++ vector initialization."""
         g = torch.Generator(device=self.embed.weight.device).manual_seed(seed)
 
@@ -449,7 +449,7 @@ def doc_boundaries(ids_2d):
     return cu, int((cu[1:] - cu[:-1]).max())
 
 
-# ---------------------------------------------------------------------- DualSurface lexical slice sharing (# FlashSWE)
+# ---------------------------------------------------------------------- DualSurface lexical slice sharing (# SWE-PreTrain)
 _ALNUM_RE = re.compile(rb"[a-z0-9_]+")
 _DIGIT_RE = re.compile(rb"[0-9]")
 
@@ -469,7 +469,7 @@ def _byte_decoder():
 
 
 def surface_rows_from_pieces(pieces, specials=()):
-    """# FlashSWE: DualSurface [V, 3] int64 representative token rows (lowercase stem, prefix-3, suffix-3) on Llama 3 BPE.
+    """# SWE-PreTrain: DualSurface [V, 3] int64 representative token rows (lowercase stem, prefix-3, suffix-3) on Llama 3 BPE.
     Each group maps to the lowest token id sharing that key; special tokens map only to themselves."""
     V = len(pieces)
     out = np.repeat(np.arange(V, dtype=np.int64)[:, None], 3, axis=1)
@@ -553,7 +553,7 @@ def surface_owner_rows(uniq, rows):
 
 # ---------------------------------------------------------------------------------------------------------- scorer
 class _M:
-    """FlashSWE scoring model wrapper."""
+    """SWE-PreTrain scoring model wrapper."""
 
     def __init__(self, model, tok, device, context):
         self.model, self.tok, self.device = model, tok, device

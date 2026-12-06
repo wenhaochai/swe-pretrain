@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #59 port (2026-01-10_FusedLinearReLUSquare).
+"""SWE-PreTrain scoring interface for the speedrun #59 port (2026-01-10_FusedLinearReLUSquare).
 
 Plain-PyTorch transcription of the record's eval forward (GPT.forward with self.training == False):
 no FlashAttention-3, no Triton kernels, no FP8 custom ops, so it runs on CPU and on any GPU.
@@ -11,7 +11,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
 CONTEXT = 32768
 LOGIT_SLAB = 2048
@@ -225,7 +225,7 @@ class GPT(nn.Module):
     def logits_1d(self, input_seq: Tensor, doc_splits: list[int] | None = None) -> Tensor:
         T = input_seq.numel()
         if doc_splits is None:
-            doc_splits = NC.pack_chunk_doc_splits(input_seq)  # FlashSWE: causal BOS / post-EOS document segmentation
+            doc_splits = NC.pack_chunk_doc_splits(input_seq)  # SWE-PreTrain: causal BOS / post-EOS document segmentation
 
         skip_connections = []
         skip_in = [3]

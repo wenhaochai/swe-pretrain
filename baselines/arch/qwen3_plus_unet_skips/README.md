@@ -2,13 +2,13 @@
 
 Single-component ablation adding symmetric encoder-to-decoder U-net skip connections with learned sigmoid scalar gates (`skip_weights` of shape `(3,)`, initialized to `-1.5`, pairing layers `2 -> 3`, `1 -> 4`, `0 -> 5`) from `modded-nanogpt` to `baselines/qwen3_130m`.
 
-## Run with the Public FlashSWE Harness
+## Run with the Public SWE-PreTrain Harness
 
 ```bash
-FLASHSWE_TRAIN_SECONDS=36000 FLASHSWE_WALL_SECONDS=38000 \
-    python -m flashswe.judge --mode train \
+SWE_PRETRAIN_TRAIN_SECONDS=36000 SWE_PRETRAIN_WALL_SECONDS=38000 \
+    python -m swe_pretrain.judge --mode train \
     --submission baselines/arch/qwen3_plus_unet_skips \
-    --data ./flashswe_data --out ./runs/qwen3_plus_unet_skips
+    --data ./swe_pretrain_data --out ./runs/qwen3_plus_unet_skips
 ```
 
 ## Architecture Ablation Summary (`4,959` Steps, `16 x 32,768` Tokens/Step, `lr_mult = 1.0`)
@@ -26,4 +26,4 @@ See [`PORT.md`](PORT.md) for upstream sources, authorship, scaling choices, and 
 
 ## License
 
-MIT License, Copyright (c) 2026 FlashSWE authors; speedrun component adapted from `modded-nanogpt`, MIT License, Copyright (c) 2024 Keller Jordan (record contributors `@brendanh0gan`, `@classiclarryd`, `@akash5474`).
+MIT License, Copyright (c) 2026 SWE-PreTrain authors; speedrun component adapted from `modded-nanogpt`, MIT License, Copyright (c) 2024 Keller Jordan (record contributors `@brendanh0gan`, `@classiclarryd`, `@akash5474`).

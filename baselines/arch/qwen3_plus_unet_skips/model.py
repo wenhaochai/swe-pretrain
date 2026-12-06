@@ -58,7 +58,7 @@ def apply_rope(x, cos, sin):
 
 
 def _cpu_varlen_causal_attn(q, k, v, cu_seqlens, enable_gqa):
-    """# FlashSWE: exact f32-accumulated varlen causal attention fallback for CPU checks and CPU scoring."""
+    """# SWE-PreTrain: exact f32-accumulated varlen causal attention fallback for CPU checks and CPU scoring."""
     outs = []
     idx64 = torch.arange(64, device=q.device)
     for i in range(cu_seqlens.numel() - 1):
@@ -153,7 +153,7 @@ class Qwen3(nn.Module):
         self.n_half = c["layers"] // 2
         self.embed = nn.Embedding(c["vocab"], c["hidden"])
         self.layers = nn.ModuleList([Block(c) for _ in range(c["layers"])])
-        # FlashSWE: speedrun #44 lines 959-960 & 997: learned skip_weights initialized to -1.5 (sigmoid(-1.5) = 0.1824)
+        # SWE-PreTrain: speedrun #44 lines 959-960 & 997: learned skip_weights initialized to -1.5 (sigmoid(-1.5) = 0.1824)
         self.skip_weights = nn.Parameter(torch.full((self.n_half,), float(c.get("skip_init", -1.5))))
         self.norm = nn.Parameter(torch.ones(c["hidden"]))
         self.lm_head = nn.Linear(c["hidden"], c["vocab"], bias=False)
@@ -176,13 +176,13 @@ class Qwen3(nn.Module):
         for n, p in self.named_parameters():
             if p.ndim == 1:
                 p.fill_(1.0)
-        # FlashSWE: preserve record #44's -1.5 skip_weights init after the 1-D norm fill
+        # SWE-PreTrain: preserve record #44's -1.5 skip_weights init after the 1-D norm fill
         self.skip_weights.fill_(float(self.c.get("skip_init", -1.5)))
 
     def hidden(self, ids, cos, sin, cu_seqlens, max_seqlen):
         """ids [N] (windows flattened) -> final-normed hidden states [N, D] in bf16."""
         x = self.embed(ids).to(torch.bfloat16)
-        # FlashSWE: speedrun #44 lines 1009-1031 (all-layer U-net as in #34 lines 209-228): 0->5, 1->4, 2->3
+        # SWE-PreTrain: speedrun #44 lines 1009-1031 (all-layer U-net as in #34 lines 209-228): 0->5, 1->4, 2->3
         skip_connections = []
         n = self.n_half
         for i, blk in enumerate(self.layers):
@@ -225,7 +225,7 @@ def doc_boundaries(ids_2d):
 
 
 class _M:
-    """FlashSWE scoring model wrapper."""
+    """SWE-PreTrain scoring model wrapper."""
 
     def __init__(self, model, tok, device, context):
         self.model, self.tok, self.device = model, tok, device

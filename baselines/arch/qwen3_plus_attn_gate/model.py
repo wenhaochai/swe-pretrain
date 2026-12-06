@@ -57,7 +57,7 @@ def apply_rope(x, cos, sin):
 
 
 def _cpu_varlen_causal_attn(q, k, v, cu_seqlens, enable_gqa):
-    """# FlashSWE: exact f32-accumulated varlen causal attention fallback for CPU checks and CPU scoring."""
+    """# SWE-PreTrain: exact f32-accumulated varlen causal attention fallback for CPU checks and CPU scoring."""
     outs = []
     idx64 = torch.arange(64, device=q.device)
     for i in range(cu_seqlens.numel() - 1):
@@ -91,7 +91,7 @@ class Block(nn.Module):
         self.k_proj = nn.Linear(D, KV * hd, bias=False)
         self.v_proj = nn.Linear(D, KV * hd, bias=False)
         self.o_proj = nn.Linear(H * hd, D, bias=False)
-        # FlashSWE: speedrun #84 lines 1161 & 1198: per-head sigmoid attention output gate over h[:, :12]
+        # SWE-PreTrain: speedrun #84 lines 1161 & 1198: per-head sigmoid attention output gate over h[:, :12]
         self.attn_gate = nn.Linear(int(c.get("attn_gate_dim", ATTN_GATE_DIM)), H, bias=False)
         self.gate_proj = nn.Linear(D, I, bias=False)
         self.up_proj = nn.Linear(D, I, bias=False)
@@ -130,7 +130,7 @@ def block_pre(x, ln, wq, wk, wv, wag, qn, kn, cos, sin, H: int, KV: int, hd: int
 
 
 def block_post(x, o, g, wo, ln_pa, ln_pre_mlp, wg, wu, wd, ln_pm, eps: float):
-    # FlashSWE: speedrun #84 line 1161: y = y * torch.sigmoid(F.linear(x[..., :12], attn_gate_w)).view(B, T, H, 1)
+    # SWE-PreTrain: speedrun #84 line 1161: y = y * torch.sigmoid(F.linear(x[..., :12], attn_gate_w)).view(B, T, H, 1)
     N = x.shape[0]
     o = (o * g.unsqueeze(-1)).to(torch.bfloat16)
     a = F.linear(o.reshape(N, -1), wo.to(torch.bfloat16))
@@ -176,7 +176,7 @@ class Qwen3(nn.Module):
         for n, p in self.named_parameters():
             if p.ndim == 1:
                 p.fill_(1.0)
-        # FlashSWE: draw attn_gate weights after trunk so trunk init is identical to base qwen3 at seed=0
+        # SWE-PreTrain: draw attn_gate weights after trunk so trunk init is identical to base qwen3 at seed=0
         for blk in self.layers:
             blk.attn_gate.weight.copy_(tn(blk.attn_gate.weight.shape) / math.sqrt(blk.attn_gate.weight.shape[1]))
 
@@ -218,7 +218,7 @@ def doc_boundaries(ids_2d):
 
 
 class _M:
-    """FlashSWE scoring model wrapper."""
+    """SWE-PreTrain scoring model wrapper."""
 
     def __init__(self, model, tok, device, context):
         self.model, self.tok, self.device = model, tok, device

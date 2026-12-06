@@ -1,4 +1,4 @@
-# Speedrun #24: 2025-05-30_noallreduce (Replace gradient all_reduce with reduce_scatter, 2.966 min), FlashSWE port (32K context lock)
+# Speedrun #24: 2025-05-30_noallreduce (Replace gradient all_reduce with reduce_scatter, 2.966 min), SWE-PreTrain port (32K context lock)
 
 - Record: Replace gradient all_reduce with reduce_scatter (`2025-05-30_noallreduce`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #24 (2.966 minutes)
@@ -28,7 +28,7 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `_load_data_shard` accepts a FlashSWE split dir (`Path.is_dir()`) and memory-maps `tokens.bin` (`uint32`
+1. Data loader. `_load_data_shard` accepts a SWE-PreTrain split dir (`Path.is_dir()`) and memory-maps `tokens.bin` (`uint32`
    Marin ids); `distributed_data_generator` accepts a directory path directly and converts numpy `uint32` slices via
    `int64` to `torch.int32`/`torch.int64` on CUDA. Batching is the recipe's own (contiguous tokens per rank, no BOS
    alignment). Document boundaries in `create_blockmasks` use `input_seq == NC.BOS` (128000) in place of `50256`.
@@ -36,7 +36,7 @@
    unseeded).
 2. Vocab `128256` (`NC.VOCAB`) in place of `next_multiple_of_n(50257, n=128)` (`50304`). `128256` is already a multiple
    of 128 (and 16 for FP8 `torch._scaled_mm`, and 8 for `DistAdam` `reduce_scatter_tensor` sharding).
-3. FlashSWE clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
+3. SWE-PreTrain clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
    `TRAINING SECTION`. The 20 compile/profile warmup steps before `t0` stay outside the clock and restore `initial_state`
    before training begins, as in the record. If the budget is spent early, `train_steps = step + 1` triggers final
    validation and save on the next pass.

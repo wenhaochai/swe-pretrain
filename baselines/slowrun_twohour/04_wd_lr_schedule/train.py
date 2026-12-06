@@ -28,7 +28,7 @@ import torch.nn.functional as F
 import torch.distributed as dist
 from torch.utils.checkpoint import checkpoint as grad_ckpt
 from torch import Tensor
-try:  # FlashSWE compat: optional wandb (no-op if uninstalled; offline by default)
+try:  # SWE-PreTrain compat: optional wandb (no-op if uninstalled; offline by default)
     os.environ.setdefault("WANDB_MODE", "offline")
     import wandb
 except ImportError:
@@ -40,8 +40,8 @@ except ImportError:
             def finish(self, *a, **kw): pass
         init = staticmethod(lambda *a, **kw: wandb._Run())
 
-from flashswe import clock  # FlashSWE: judge training clock
-import flashswe_common as NC  # FlashSWE: standard data loader, Marin tokenizer, checkpoint helpers
+from swe_pretrain import clock  # SWE-PreTrain: judge training clock
+import swe_pretrain_common as NC  # SWE-PreTrain: standard data loader, Marin tokenizer, checkpoint helpers
 
 _script_start = time.time()
 
@@ -50,7 +50,7 @@ _script_start = time.time()
 # =============================================================================
 
 parser = argparse.ArgumentParser(description="Train GPT model")
-parser.add_argument("--device-batch-size", type=int, default=1)  # FlashSWE: 32K lock + compat: 1 x 32768/GPU (grad_accum=2) keeps 524,288 tok/step
+parser.add_argument("--device-batch-size", type=int, default=1)  # SWE-PreTrain: 32K lock + compat: 1 x 32768/GPU (grad_accum=2) keeps 524,288 tok/step
 parser.add_argument("--num-epochs", type=int, default=22)
 parser.add_argument("--patience", type=int, default=-1)
 parser.add_argument("--run", type=str, default=None)
@@ -103,7 +103,7 @@ parser.add_argument("--iha-lr", type=float, default=0.02,
                     help="LR for IHA mixing matrices")
 parser.add_argument("--window-schedule", type=str, default="",
                     help="Epoch-window schedule 'start-end:short,long;...'. Applies YaRN on long-window expansions.")
-# FlashSWE: judge CLI interface (--data, --out, --seed); recipe defaults above are unchanged
+# SWE-PreTrain: judge CLI interface (--data, --out, --seed); recipe defaults above are unchanged
 parser.add_argument("--data", type=str, required=True)
 parser.add_argument("--out", type=str, required=True)
 parser.add_argument("--seed", type=int, default=0)
@@ -123,7 +123,7 @@ DEPTH = args.n_layer if args.n_layer is not None else 12
 N_EMBD = args.n_embd if args.n_embd is not None else 768
 N_HEAD = args.n_head if args.n_head is not None else 6
 HEAD_DIM = N_EMBD // N_HEAD
-MAX_SEQ_LEN = NC.CONTEXT_32K  # FlashSWE: 32K context lock (was 2048)
+MAX_SEQ_LEN = NC.CONTEXT_32K  # SWE-PreTrain: 32K context lock (was 2048)
 WINDOW_PATTERN = "SSSL"
 TOTAL_BATCH_SIZE = args.total_batch_size
 EVAL_TOKENS = 10_000_000
@@ -254,7 +254,7 @@ def _load_fa3():
             return None
         os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
         from kernels import get_kernel
-        return get_kernel('kernels-community/flash-attn3', version=1).flash_attn_interface  # FlashSWE: compat: cached FA3 v1 for torch 2.10+cu128 offline
+        return get_kernel('kernels-community/flash-attn3', version=1).flash_attn_interface  # SWE-PreTrain: compat: cached FA3 v1 for torch 2.10+cu128 offline
     except Exception:
         return None
 
@@ -295,7 +295,7 @@ flash_attn = SimpleNamespace(flash_attn_func=flash_attn_func)
 @dataclass
 class GPTConfig:
     sequence_len: int = MAX_SEQ_LEN
-    vocab_size: int = NC.VOCAB  # FlashSWE: Marin vocabulary (128,256)
+    vocab_size: int = NC.VOCAB  # SWE-PreTrain: Marin vocabulary (128,256)
     n_layer: int = DEPTH
     n_head: int = N_HEAD
     n_kv_head: int = N_HEAD
@@ -475,7 +475,7 @@ def _ce_chunk_sum(x_c, weight, t_c, vocab_size, logit_cap):
 
 
 def _softcapped_ce(x, targets, lm_head, vocab_size, logit_cap, reduction="mean", chunk=2048):
-    # FlashSWE: compat: row-chunked softcapped CE so [32768, 128256] logits fit 80 GiB H100 with identical math/gradients
+    # SWE-PreTrain: compat: row-chunked softcapped CE so [32768, 128256] logits fit 80 GiB H100 with identical math/gradients
     x_flat = x.reshape(-1, x.size(-1))
     t_flat = targets.reshape(-1)
     n = x_flat.size(0)
@@ -510,7 +510,7 @@ class GPT(nn.Module):
         super().__init__()
         self.config = config
         self.window_pattern = config.window_pattern.upper()
-        self.short_window = config.sequence_len  # FlashSWE: 32K lock: every window = 32,768 (was sequence_len // 2)
+        self.short_window = config.sequence_len  # SWE-PreTrain: 32K lock: every window = 32,768 (was sequence_len // 2)
         self.long_window = config.sequence_len
         self.window_sizes = self._compute_window_sizes(self.short_window, self.long_window)
         padded_vocab = ((config.vocab_size + pad_vocab_size_to - 1) // pad_vocab_size_to) * pad_vocab_size_to
@@ -703,7 +703,7 @@ class GPT(nn.Module):
         """Run decoder layers [start, end), with U-Net skip connections."""
         cos_sin = self._get_cos_sin(T)
         softmax_scale = self._get_attention_softmax_scale()
-        use_ckpt = self.training and torch.is_grad_enabled()  # FlashSWE: compat: checkpoint all decoder blocks at 32K
+        use_ckpt = self.training and torch.is_grad_enabled()  # SWE-PreTrain: compat: checkpoint all decoder blocks at 32K
         for i in range(start, end):
             # Encoder layer j connects to decoder layer (n_layer - 1 - j)
             j = self.config.n_layer - 1 - i
@@ -717,7 +717,7 @@ class GPT(nn.Module):
                 x = self.transformer.h[i](x, ve, cos_sin, self.window_sizes[i], softmax_scale=softmax_scale)
         return x
 
-    def forward_hidden(self, idx):  # FlashSWE: compat: checkpoint all encoder/decoder blocks at 32K
+    def forward_hidden(self, idx):  # SWE-PreTrain: compat: checkpoint all encoder/decoder blocks at 32K
         B, T = idx.size()
         x = norm(self.transformer.wte(idx))
         x0 = x
@@ -757,7 +757,7 @@ class GPT(nn.Module):
 
     def forward(self, idx, targets=None, loss_reduction='mean'):
         x = self.forward_hidden(idx)
-        if targets is None:  # FlashSWE: compat: row-chunked inference logits at 32K
+        if targets is None:  # SWE-PreTrain: compat: row-chunked inference logits at 32K
             V = self.config.vocab_size
             head = lambda h: (LOGIT_CAP * torch.tanh(self.lm_head(h)[..., :V].float() / LOGIT_CAP)
                               if LOGIT_CAP > 0 else self.lm_head(h)[..., :V].float())
@@ -774,7 +774,7 @@ class GPT(nn.Module):
         combined = self.mtp_proj(torch.cat([x[:, :-1], mtp_emb], dim=-1))
         mT = combined.size(1)
         mtp_cos_sin = self._get_cos_sin(mT)
-        mtp_h = grad_ckpt(self.mtp_block, combined, None, mtp_cos_sin, (-1, -1), softmax_scale, use_reentrant=False) if use_ckpt else self.mtp_block(combined, None, mtp_cos_sin, (-1, -1), softmax_scale=softmax_scale)  # FlashSWE: compat: checkpoint MTP block at 32K
+        mtp_h = grad_ckpt(self.mtp_block, combined, None, mtp_cos_sin, (-1, -1), softmax_scale, use_reentrant=False) if use_ckpt else self.mtp_block(combined, None, mtp_cos_sin, (-1, -1), softmax_scale=softmax_scale)  # SWE-PreTrain: compat: checkpoint MTP block at 32K
         mtp_out = norm(mtp_h)
         mtp_loss = _softcapped_ce(mtp_out, targets[:, 1:], self.lm_head, self.config.vocab_size, LOGIT_CAP, reduction='mean')
         loss = lm_loss + self.mtp_weight * mtp_loss
@@ -964,12 +964,12 @@ class DistMuonAdamW(torch.optim.Optimizer):
 # Dataloader: BOS-aligned best-fit packing
 # =============================================================================
 
-TRAIN_TOKENS = 100_000_000  # FlashSWE: slowrun 100M-token training budget
-VAL_TOKENS = 10_000_000     # FlashSWE: prepare_data.py 10M-token validation budget
+TRAIN_TOKENS = 100_000_000  # SWE-PreTrain: slowrun 100M-token training budget
+VAL_TOKENS = 10_000_000     # SWE-PreTrain: prepare_data.py 10M-token validation budget
 
 
-def _flashswe_sequences(split_dir, sequence_size):
-    """FlashSWE: data loader + 32K lock. Build (T+1)-token sequences from tokens.bin + offsets.npy: train takes the
+def _swe_pretrain_sequences(split_dir, sequence_size):
+    """SWE-PreTrain: data loader + 32K lock. Build (T+1)-token sequences from tokens.bin + offsets.npy: train takes the
     100M-token session subset (slowrun_subset), splits sessions > 32,768 into consecutive <= 32,768 chunks with no
     dropped tokens, cuts into (T+1) sequences, and permutes with seed 43; dev takes the first 10M tokens (seed 42)."""
     data, split = os.path.dirname(os.path.abspath(split_dir)), os.path.basename(os.path.abspath(split_dir))
@@ -986,7 +986,7 @@ def _flashswe_sequences(split_dir, sequence_size):
     seqs = stream[:n * sequence_size].reshape(n, sequence_size)
     perm = np.random.RandomState(seed).permutation(n)
     seqs = np.ascontiguousarray(seqs[perm])
-    print0(f"FlashSWE data {split}: {len(stream):,} tokens -> {n:,} sequences of {sequence_size}")
+    print0(f"SWE-PreTrain data {split}: {len(stream):,} tokens -> {n:,} sequences of {sequence_size}")
     return torch.from_numpy(seqs).long()
 
 
@@ -995,8 +995,8 @@ class DataLoader:
 
     def __init__(self, filepath, B, T, device="cuda"):
         sequence_size = T + 1
-        if os.path.isdir(filepath):  # FlashSWE: data loader reads FlashSWE tokens.bin + offsets.npy
-            all_seqs = _flashswe_sequences(filepath, sequence_size)
+        if os.path.isdir(filepath):  # SWE-PreTrain: data loader reads SWE-PreTrain tokens.bin + offsets.npy
+            all_seqs = _swe_pretrain_sequences(filepath, sequence_size)
         else:
             data = torch.load(filepath, weights_only=True)
             all_tokens = data["tokens"].long()
@@ -1031,7 +1031,7 @@ class DataLoader:
         perm = torch.randperm(self.num_steps, generator=g)
         self.rank_data = self.rank_data[perm]
 
-    def advance_to_epoch(self, target_epoch):  # FlashSWE time-aware schedule: map per-epoch reshuffle onto clock progress p
+    def advance_to_epoch(self, target_epoch):  # SWE-PreTrain time-aware schedule: map per-epoch reshuffle onto clock progress p
         while self.epoch < target_epoch:
             self.pos = 0
             self.epoch += 1
@@ -1050,7 +1050,7 @@ class DataLoader:
 
 
 def _marin_token_bytes(tok_path):
-    """FlashSWE: vocab: UTF-8 byte length of each Marin token (BOS/EOS count 0 bytes, matching GPT-2 EOT)."""
+    """SWE-PreTrain: vocab: UTF-8 byte length of each Marin token (BOS/EOS count 0 bytes, matching GPT-2 EOT)."""
     import json as _json
     from tokenizers import Tokenizer
     bs = list(range(ord("!"), ord("~") + 1)) + list(range(ord("¡"), ord("¬") + 1)) + list(range(ord("®"), ord("ÿ") + 1))
@@ -1142,7 +1142,7 @@ def evaluate_bpb_logit_avg(eval_model, ckpt_paths, weights, steps):
             y_flat = y.view(-1).to(dev)
             with autocast_ctx:
                 h_flat = eval_model.forward_hidden(x.to(dev)).reshape(BT, -1)
-            for s in range(0, BT, 2048):  # FlashSWE: compat: 2,048-row softmax avoids 33.6 GiB peak at V=128256
+            for s in range(0, BT, 2048):  # SWE-PreTrain: compat: 2,048-row softmax avoids 33.6 GiB peak at V=128256
                 e = min(s + 2048, BT)
                 with autocast_ctx:
                     lg = eval_model.lm_head(h_flat[s:e])[:, :V].float()
@@ -1188,8 +1188,8 @@ def evaluate_bpb_logit_avg(eval_model, ckpt_paths, weights, steps):
 # Compute init
 ddp, ddp_rank, ddp_local_rank, ddp_world_size = get_dist_info()
 master_process = ddp_rank == 0
-os.environ.setdefault("WANDB_MODE", "offline")  # FlashSWE: compat: offline W&B on compute nodes
-torch.manual_seed(42 + args.seed)  # FlashSWE: --seed 0 keeps the record's seed 42
+os.environ.setdefault("WANDB_MODE", "offline")  # SWE-PreTrain: compat: offline W&B on compute nodes
+torch.manual_seed(42 + args.seed)  # SWE-PreTrain: --seed 0 keeps the record's seed 42
 
 if ddp and torch.cuda.is_available():
     device = torch.device("cuda", ddp_local_rank)
@@ -1199,7 +1199,7 @@ if ddp and torch.cuda.is_available():
     dist.barrier()
 else:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-clock.init(args.out)  # FlashSWE: clock initialized after init_process_group so world_size is recorded
+clock.init(args.out)  # SWE-PreTrain: clock initialized after init_process_group so world_size is recorded
 
 device_type = device.type
 autocast_ctx = torch.amp.autocast(device_type=device_type, dtype=torch.bfloat16) if device_type == "cuda" else nullcontext()
@@ -1218,11 +1218,11 @@ if device_type == "cuda":
 if _fa3 is not None:
     print0("Using Flash Attention 3 (Hopper GPU detected)")
 else:
-    print0("Warning: Flash Attention 3 unavailable; using PyTorch SDPA fallback")  # FlashSWE: compat fallback
+    print0("Warning: Flash Attention 3 unavailable; using PyTorch SDPA fallback")  # SWE-PreTrain: compat fallback
 
 # wandb
 run_name = args.run if args.run else time.strftime("%Y%m%d_%H%M%S")
-_wandb_dir = os.path.join(args.out, "wandb")  # FlashSWE: compat: keep offline W&B files inside --out
+_wandb_dir = os.path.join(args.out, "wandb")  # SWE-PreTrain: compat: keep offline W&B files inside --out
 if master_process:
     os.makedirs(_wandb_dir, exist_ok=True)
 _wandb_kwargs = {"project": "slowrun", "name": run_name, "dir": _wandb_dir}
@@ -1248,7 +1248,7 @@ if args.window_schedule:
     print0(f"  window_schedule={args.window_schedule_spec}")
 print0(f"-----------------------")
 
-# FlashSWE: vocab: Marin tokenizer (vocab 128256) in place of GPT-2; token_bytes for optional validation BPB
+# SWE-PreTrain: vocab: Marin tokenizer (vocab 128256) in place of GPT-2; token_bytes for optional validation BPB
 vocab_size = NC.VOCAB
 print0(f"Vocab size: {vocab_size:,}")
 token_bytes_list = _marin_token_bytes(NC.data_tokenizer(args.data))
@@ -1282,7 +1282,7 @@ print0(f"FLOPs per token: {num_flops_per_token:e}")
 
 # Compile
 orig_model = model
-for _blk in orig_model.transformer.h:  # FlashSWE compat: per-block compile keeps outer checkpoint eager so FA3/MLP activations free per layer
+for _blk in orig_model.transformer.h:  # SWE-PreTrain compat: per-block compile keeps outer checkpoint eager so FA3/MLP activations free per layer
     _blk.compile(dynamic=False)
 if getattr(orig_model, "mtp_block", None) is not None:
     orig_model.mtp_block.compile(dynamic=False)
@@ -1291,7 +1291,7 @@ if getattr(orig_model, "mtp_block", None) is not None:
 optimizer = model.setup_optimizer()
 
 # Dataloaders
-_train_path = args.input_bin if args.input_bin else os.path.join(args.data, "train")  # FlashSWE: data loader
+_train_path = args.input_bin if args.input_bin else os.path.join(args.data, "train")  # SWE-PreTrain: data loader
 _val_path = args.input_val_bin if args.input_val_bin else os.path.join(args.data, "dev")
 train_loader = DataLoader(_train_path, args.device_batch_size, MAX_SEQ_LEN, device=device)
 build_val_loader = lambda: DataLoader(_val_path, args.device_batch_size, MAX_SEQ_LEN, device=device)
@@ -1308,7 +1308,7 @@ print0(f"Training for {args.num_epochs} epoch(s) (~{num_iterations} steps estima
 print0(f"Eval set: {EVAL_TOKENS:,} tokens")
 
 # Schedulers
-_clock_budget = clock.budget_seconds()  # FlashSWE time-aware schedule: p = max(step / num_iterations, clock.total() / budget)
+_clock_budget = clock.budget_seconds()  # SWE-PreTrain time-aware schedule: p = max(step / num_iterations, clock.total() / budget)
 _sync_clock_total = None
 
 def _clock_progress(it):
@@ -1335,7 +1335,7 @@ def get_muon_momentum(it):
 steps_per_epoch = num_iterations / args.num_epochs
 _swa_start_step = (num_iterations - args.swa_last_epochs * steps_per_epoch) if args.swa_last_epochs > 0 else -1
 
-def get_swa_lr_multiplier(it):  # FlashSWE time-aware schedule: SWA cosine cycle mapped onto progress p
+def get_swa_lr_multiplier(it):  # SWE-PreTrain time-aware schedule: SWA cosine cycle mapped onto progress p
     lrm = get_lr_multiplier(it)
     if args.swa_last_epochs > 0:
         p = _clock_progress(it)
@@ -1377,9 +1377,9 @@ dupe_active = False
 late_checkpoint_paths = []  # paths to saved epoch checkpoints for logit averaging
 logit_avg_count = args.logit_avg
 _logit_avg_dir = args.logit_avg_dir if args.logit_avg_dir != "logit_avg_ckpts" else os.path.join(args.out, "_logit_avg_tmp")
-_run_in_train_val = (args.patience >= 0) or bool(args.save_result) or args.eval_logit_avg  # FlashSWE: skip val-only passes unless requested
+_run_in_train_val = (args.patience >= 0) or bool(args.save_result) or args.eval_logit_avg  # SWE-PreTrain: skip val-only passes unless requested
 val_loss = float("nan")
-_train_curve = []  # FlashSWE: per-step (step, train_seconds, loss_tensor) kept on GPU
+_train_curve = []  # SWE-PreTrain: per-step (step, train_seconds, loss_tensor) kept on GPU
 if logit_avg_count > 0 and master_process:
     os.makedirs(_logit_avg_dir, exist_ok=True)
 if logit_avg_count > 0:
@@ -1404,11 +1404,11 @@ else:
     model.train()
 
 while not args.eval_logit_avg and current_epoch <= args.num_epochs:
-    _sched_epoch = min(args.num_epochs, int(_clock_progress(step) * args.num_epochs) + 1)  # FlashSWE time-aware schedule
+    _sched_epoch = min(args.num_epochs, int(_clock_progress(step) * args.num_epochs) + 1)  # SWE-PreTrain time-aware schedule
     if not dupe_active and _sched_epoch >= args.dupe_start_epoch:
         print0(f"\n=== Enabling dupe-layers at epoch {_sched_epoch} ===")
         orig_model.set_dupe_layers(args.dupe_layers_start, args.dupe_layers_end, args.dupe_loops)
-        model = orig_model  # FlashSWE compat: blocks compiled in-place
+        model = orig_model  # SWE-PreTrain compat: blocks compiled in-place
         # model = orig_model # replace compile with this line for eager mode
         dupe_active = True
         timing_start_step = step + 4  # skip dupe recompile + 3 warmup steps
@@ -1417,8 +1417,8 @@ while not args.eval_logit_avg and current_epoch <= args.num_epochs:
     # Training step
     synchronize()
     t0 = time.time()
-    clock.start()  # FlashSWE: clock start before optimizer step
-    if _sched_epoch > train_loader.epoch:  # FlashSWE time-aware schedule: per-epoch reshuffle at p = e/E
+    clock.start()  # SWE-PreTrain: clock start before optimizer step
+    if _sched_epoch > train_loader.epoch:  # SWE-PreTrain time-aware schedule: per-epoch reshuffle at p = e/E
         train_loader.advance_to_epoch(_sched_epoch)
         x, y, epoch = next(train_loader)
     _micro_losses = []
@@ -1447,8 +1447,8 @@ while not args.eval_logit_avg and current_epoch <= args.num_epochs:
     train_loss_f = train_loss.item()
     synchronize()
     dt = time.time() - t0
-    go = clock.stop()  # FlashSWE: clock stop after optimizer step
-    if ddp:  # FlashSWE time-aware schedule: synchronize rank-0 clock total across ranks
+    go = clock.stop()  # SWE-PreTrain: clock stop after optimizer step
+    if ddp:  # SWE-PreTrain time-aware schedule: synchronize rank-0 clock total across ranks
         _t_sync = torch.tensor([clock.total()], dtype=torch.float64, device=device)
         dist.broadcast(_t_sync, src=0)
         _sync_clock_total = float(_t_sync.item())
@@ -1473,7 +1473,7 @@ while not args.eval_logit_avg and current_epoch <= args.num_epochs:
     wandb_run.log({"step": step, "train/loss": debiased, "train/mfu": mfu,
                    **{f"train/{k}": v.item() for k, v in metrics.items()}})
 
-    # FlashSWE time-aware schedule: map epoch boundaries onto effective progress p in [e/E, (e+1)/E)
+    # SWE-PreTrain time-aware schedule: map epoch boundaries onto effective progress p in [e/E, (e+1)/E)
     _p_after = _clock_progress(step)
     if not go or step >= num_iterations:
         epoch = args.num_epochs + 1
@@ -1503,7 +1503,7 @@ while not args.eval_logit_avg and current_epoch <= args.num_epochs:
         if logit_avg_count > 0:
             ckpt_path = os.path.join(_logit_avg_dir, f"epoch_{current_epoch:03d}.pt")
             if master_process:
-                # FlashSWE: save inference weights only (bf16 for large matrices matching autocast, fp32 for scalars/IHA)
+                # SWE-PreTrain: save inference weights only (bf16 for large matrices matching autocast, fp32 for scalars/IHA)
                 ckpt = {
                     name: (p.detach().bfloat16().cpu() if p.numel() >= 1024 else p.detach().float().cpu())
                     for name, p in orig_model.named_parameters()
@@ -1540,8 +1540,8 @@ while not args.eval_logit_avg and current_epoch <= args.num_epochs:
     if step == 1:
         gc.collect(); gc.freeze(); gc.disable()
 
-    if not go:  # FlashSWE: clock: stop when the 7,200 s (2-hour) track budget is spent
-        print0(f"FlashSWE clock: budget spent after step {step} (epoch {current_epoch}/{args.num_epochs})")
+    if not go:  # SWE-PreTrain: clock: stop when the 7,200 s (2-hour) track budget is spent
+        print0(f"SWE-PreTrain clock: budget spent after step {step} (epoch {current_epoch}/{args.num_epochs})")
         break
 
 _final_dupe = list(orig_model._dupe_layers) if orig_model._dupe_layers is not None else None
@@ -1568,7 +1568,7 @@ if logit_avg_count > 0 and _run_in_train_val:
         n = len(ckpt_paths_for_logit)
         print0(f"\n--- Evaluating logit avg ({n} checkpoints: {[os.path.basename(p) for p in ckpt_paths_for_logit]}) ---")
 
-        la_model = orig_model  # FlashSWE compat: blocks compiled in-place
+        la_model = orig_model  # SWE-PreTrain compat: blocks compiled in-place
         la_model.eval()
 
         def _run_mode(label, weights):
@@ -1594,7 +1594,7 @@ if logit_avg_count > 0 and _run_in_train_val:
                 min_val_loss, min_val_bpb = wt_loss, wt_bpb
                 print0(f"  ** New best! (logit avg recency weights)")
 
-# FlashSWE: save final checkpoint bundle (plus recency-weighted late epoch checkpoints) and train_curve.jsonl to --out
+# SWE-PreTrain: save final checkpoint bundle (plus recency-weighted late epoch checkpoints) and train_curve.jsonl to --out
 if master_process:
     os.makedirs(args.out, exist_ok=True)
     _curve_path = os.path.join(args.out, "train_curve.jsonl")
@@ -1611,7 +1611,7 @@ if master_process:
         for idx_c, (src_p, w) in enumerate(zip(late_checkpoint_paths, weights)):
             fname = f"logit_avg_{idx_c}.pt"
             shutil.move(src_p, os.path.join(args.out, fname))
-            # FlashSWE: orig_train.py evaluates every ensemble member on post-training orig_model (_final_dupe/_final_dupe_loops)
+            # SWE-PreTrain: orig_train.py evaluates every ensemble member on post-training orig_model (_final_dupe/_final_dupe_loops)
             _ens_meta.append(dict(file=fname, weight=w, dupe_layers=_final_dupe, dupe_loops=_final_dupe_loops))
     meta = dict(
         gpt_config=asdict(config),

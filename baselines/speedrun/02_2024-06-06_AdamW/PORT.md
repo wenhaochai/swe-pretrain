@@ -1,4 +1,4 @@
-# Speedrun #2: 2024-06-06_AdamW (Tuned learning rate & rotary embeddings, 31.4 min), FlashSWE port (32K context lock)
+# Speedrun #2: 2024-06-06_AdamW (Tuned learning rate & rotary embeddings, 31.4 min), SWE-PreTrain port (32K context lock)
 
 - Record: Tuned learning rate & rotary embeddings (`2024-06-06_AdamW`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #02 (31.4 minutes)
@@ -20,14 +20,14 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a FlashSWE split dir and memory-map its `tokens.bin`
+1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a SWE-PreTrain split dir and memory-map its `tokens.bin`
    (uint32 Marin ids) as one shard; the loader's glob takes the dir as the only file. Batching is the recipe's own:
-   each rank reads contiguous B*T+1 tokens at offset rank*B*T, no document alignment (FlashSWE sessions start with BOS
+   each rank reads contiguous B*T+1 tokens at offset rank*B*T, no document alignment (SWE-PreTrain sessions start with BOS
    128000 and end with EOS 128001 in place of GPT-2's EOT separator). The default arguments become run.sh's values;
    `--data/--out/--seed` are added for the judge (`--seed` is accepted and unused: the record is unseeded).
 2. Vocab 128256 in place of 50257 in the four model configs. The recipe does not pad (50257 used as is); 128256 is a
    multiple of 128 anyway.
-3. FlashSWE clock: `clock.start()` at TRAINING SECTION BEGIN, `clock.stop()` at its end; the loop breaks when the clock
+3. SWE-PreTrain clock: `clock.start()` at TRAINING SECTION BEGIN, `clock.stop()` at its end; the loop breaks when the clock
    says the budget is spent. The first clocked step holds torch.compile (as the record's own timing did).
 4. Saving: the periodic and final `torch.save(logs/...)` are replaced by `save_ckpt(--out)` on rank 0 after the loop
    (model.pt fp32, config.json, tokenizer.json).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate a FlashSWE submission directory and pack it into a deterministic <= 64 MiB `.tar.gz` archive.
+"""Validate a SWE-PreTrain submission directory and pack it into a deterministic <= 64 MiB `.tar.gz` archive.
 
 Usage:
     python scripts/pack.py <submission_dir> <out.tar.gz>
@@ -37,9 +37,9 @@ def pack(sub_dir, out_path, check_syntax=True):
     for req in ("train.py", "model.py"):
         if not os.path.isfile(os.path.join(sub_dir, req)):
             die(f"{sub_dir} is missing required file {req}")
-    for forbidden in ("flashswe", "flashswe.py"):
+    for forbidden in ("swe_pretrain", "swe_pretrain.py"):
         if os.path.exists(os.path.join(sub_dir, forbidden)):
-            die(f"{sub_dir} must not contain {forbidden} (the judge provides flashswe)")
+            die(f"{sub_dir} must not contain {forbidden} (the judge provides swe_pretrain)")
 
     files = []
     for root, dirs, fns in os.walk(sub_dir):

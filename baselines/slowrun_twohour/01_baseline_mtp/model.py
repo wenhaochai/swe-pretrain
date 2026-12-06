@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for Slowrun two-hour #1 (baseline + MTP, qlabs-eng/slowrun 7f7b417c two_hour/train.py).
+"""SWE-PreTrain scoring interface for Slowrun two-hour #1 (baseline + MTP, qlabs-eng/slowrun 7f7b417c two_hour/train.py).
 Context = 32,768 (32K lock). Scoring uses SDPA causal attention (CPU and CUDA compatible) and row-chunked softcap head;
 when >= 2 late SWA epoch checkpoints are saved, evaluates the recipe's recency-weighted probability average."""
 import math
@@ -10,7 +10,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
 DEPTH, N_EMBD, N_HEAD = 30, 1792, 14
 MAX_SEQ_LEN = NC.CONTEXT_32K
@@ -176,7 +176,7 @@ class GPT(nn.Module):
 
     def _compute_window_sizes(self, config):
         pattern = config.window_pattern.upper()
-        long_w = short_w = config.sequence_len  # FlashSWE: 32K lock: every window = 32,768
+        long_w = short_w = config.sequence_len  # SWE-PreTrain: 32K lock: every window = 32,768
         char_to_w = {"L": (long_w, 0), "S": (short_w, 0)}
         sizes = [char_to_w[pattern[i % len(pattern)]] for i in range(config.n_layer)]
         sizes[-1] = (long_w, 0)
@@ -223,7 +223,7 @@ def _head_logits(m, h_chunk, vocab_size, logit_cap):
 
 
 def _ensemble_chunked_logprobs(hs, models, weights, vocab_size, logit_cap, chunk=4096):
-    # FlashSWE: row-chunked log-probability average matching evaluate_bpb_logit_avg without 33.6 GiB temporaries
+    # SWE-PreTrain: row-chunked log-probability average matching evaluate_bpb_logit_avg without 33.6 GiB temporaries
     T = hs[0].shape[0]
     out = torch.empty(T, vocab_size, dtype=torch.float32, device=hs[0].device)
     log_ws = [math.log(w) for w in weights]
@@ -248,7 +248,7 @@ def _build_gpt(cfg, state, device, dupe_layers, dupe_loops):
             p.copy_(state[n])
     if device.type == "cuda":
         m.transformer.wte.to(dtype=torch.bfloat16)
-        for mod in m.modules():  # FlashSWE: bf16 Linear weights match autocast and fit 3-model causal_check in 80 GiB
+        for mod in m.modules():  # SWE-PreTrain: bf16 Linear weights match autocast and fit 3-model causal_check in 80 GiB
             if isinstance(mod, nn.Linear):
                 mod.to(dtype=torch.bfloat16)
     if dupe_layers is not None:

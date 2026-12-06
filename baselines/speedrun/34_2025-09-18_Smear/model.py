@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #34 port (2025-09-18_Smear) under the 32K lock.
+"""SWE-PreTrain scoring interface for the speedrun #34 port (2025-09-18_Smear) under the 32K lock.
 
 The model classes are copied from orig_train.py (logged in records/track_1_short/2025-09-18_Smear/
 18a1e5c7-947e-479d-bc3a-a57a61a98fc9.txt). Training uses flash_attn_varlen_func with 32K document-causal windows and
@@ -13,7 +13,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
 CONTEXT = 32768
 BLOCK_SIZE = 128
@@ -188,7 +188,7 @@ class GPT(nn.Module):
 
 def _build_doc_mask(idx: Tensor, window: int = CONTEXT) -> Tensor:
     T = idx.numel()
-    docs = NC.pack_chunk_doc_ids(idx)  # FlashSWE: break on BOS (128000) and after EOS (128001)
+    docs = NC.pack_chunk_doc_ids(idx)  # SWE-PreTrain: break on BOS (128000) and after EOS (128001)
     q_idx = torch.arange(T, device=idx.device)[:, None]
     kv_idx = torch.arange(T, device=idx.device)[None, :]
     return (q_idx >= kv_idx) & (docs[q_idx] == docs[kv_idx]) & (q_idx - kv_idx <= window)

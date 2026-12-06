@@ -1,4 +1,4 @@
-# Speedrun #89: 2026-07-17_FP8DownProjection, FlashSWE 32K port
+# Speedrun #89: 2026-07-17_FP8DownProjection, SWE-PreTrain 32K port
 
 - Record: MLP down projection in FP8 with efficient delayed scaling metric (`2026-07-17_FP8DownProjection`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #89 (1.23 minutes)
@@ -26,10 +26,10 @@
    - `GPT(vocab_size=128256)` sizes `lm_head`, `embed`, and `value_embeds` (`5 * 128256 * 768`).
    - `Hyperparameters.bigram_vocab_size` resized from `50304 * 15` (`754,560`) to `128256 * 15` (`1,923,840`, width `bigram_dim = 192`), preserving the recipe's `15 * vocab_size` ratio and 8-GPU sparse sharding divisibility (`240,480` rows/rank; 0.74 GB bf16 total, all-gathered onto every rank on Adam steps).
    - `triton_kernels.CE_KERNEL_VOCAB_SIZE = 128256` (was `50304`).
-3. FlashSWE clock (`train.py`).
+3. SWE-PreTrain clock (`train.py`).
    - `clock.init(--out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step (including `model.quantize_mlp_fp8`, which refreshes the FP8 MLP weights used by the next forward pass and is inside the record's own timer). Compile/kernel warmup (whose weight, optimizer, and FP8 buffer updates are reset before `t0`) and validation stay outside the clock.
-4. Saving (`train.py`, `_flashswe_save`).
-   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `flashswe_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt` (including persistent buffer `bigram_sign_table`), `config.json` (architecture, `bigram_dim`, YaRN state, dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
+4. Saving (`train.py`, `_swe_pretrain_save`).
+   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `swe_pretrain_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt` (including persistent buffer `bigram_sign_table`), `config.json` (architecture, `bigram_dim`, YaRN state, dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
 5. `model.py` (scoring interface).
    - Plain-PyTorch transcription of `GPT.forward` in eval mode (`self.training == False`, where `use_mlp_fp8` is `False` in the original recipe too): learnable XSA, sign-trick 192-dim bigram embedding, MUDD blocks, right-padded per-segment causal SDPA (`NC.doc_causal_sdpa` over `NC.pack_chunk_doc_splits`, isolating `BOS` and post-`EOS` document boundaries while keeping SDPA shape/strides/backend invariant on `causal_check`), plain bf16 `relu(x @ W1^T)^2 @ W2`, `NC.chunked_logits` for softcapped logits, and `ids[0][None]` on batch-1 windows (`docs/PORTING_32K.md`). `context = 32768`, `bos_id = 128000`.
 6. Compatibility (`train.py`, `triton_kernels.py`), no change to the algorithm.
@@ -52,7 +52,7 @@
      - Total tokens over 1390 steps: `365,690,880 -> 487,587,840` (+33.33%).
    - Scoring `model.py` sets `CONTEXT = 32768`.
 9. Training-loss log (`train.py`, `docs/PORTING_32K.md`).
-   - Records each step's detached GPU MTP training loss normalized by total MTP prediction weight (nats per token) and `clock.total()` right after `clock.stop()` (zero host sync inside the clocked loop); after the training loop ends, averages the vector across all 8 ranks via `dist.all_reduce` and writes all 1390 steps to `<out>/train_curve.jsonl` on rank 0 via `flashswe_common.log_train_point`.
+   - Records each step's detached GPU MTP training loss normalized by total MTP prediction weight (nats per token) and `clock.total()` right after `clock.stop()` (zero host sync inside the clocked loop); after the training loop ends, averages the vector across all 8 ranks via `dist.all_reduce` and writes all 1390 steps to `<out>/train_curve.jsonl` on rank 0 via `swe_pretrain_common.log_train_point`.
 
 Optional upstream `--run_evals` (`evals.hellaswag`) remains `False` by default and is not bundled in this port.
 

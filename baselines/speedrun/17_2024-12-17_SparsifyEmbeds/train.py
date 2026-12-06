@@ -21,8 +21,8 @@ from torch.nn.attention.flex_attention import BlockMask, flex_attention
 from torch.nn.parallel import DistributedDataParallel as DDP
 import argparse
 import numpy as np
-from flashswe import clock  # FlashSWE port change (3): the judge's training clock
-import flashswe_common as NC  # FlashSWE port changes (1), (4): FlashSWE data files, checkpoint saving
+from swe_pretrain import clock  # SWE-PreTrain port change (3): the judge's training clock
+import swe_pretrain_common as NC  # SWE-PreTrain port changes (1), (4): SWE-PreTrain data files, checkpoint saving
 
 # -----------------------------------------------------------------------------
 # Muon optimizer
@@ -289,7 +289,7 @@ class GPT(nn.Module):
     ):
         BLOCK_SIZE = 128
         assert inputs.ndim == 1
-        docs = (inputs == NC.BOS).cumsum(0)  # FlashSWE port change (1): sessions start with BOS 128000
+        docs = (inputs == NC.BOS).cumsum(0)  # SWE-PreTrain port change (1): sessions start with BOS 128000
         docs_low = docs.view(-1, BLOCK_SIZE)[:, 0].contiguous()
         docs_high = docs.view(-1, BLOCK_SIZE)[:, -1].contiguous()
 
@@ -304,7 +304,7 @@ class GPT(nn.Module):
             return num_blocks[None, None].contiguous(), indices[None, None].contiguous()
 
         def create_doc_swc_block_mask(sliding_window_num_blocks: Tensor):
-            kv_idx = block_idx = torch.arange(len(inputs) // BLOCK_SIZE, dtype=torch.int32, device="cuda")  # FlashSWE 32K lock (was 512)
+            kv_idx = block_idx = torch.arange(len(inputs) // BLOCK_SIZE, dtype=torch.int32, device="cuda")  # SWE-PreTrain 32K lock (was 512)
             q_idx = block_idx[:, None]
             causal_bm = q_idx >= kv_idx
             causal_full_bm = q_idx > kv_idx
@@ -358,7 +358,7 @@ class GPT(nn.Module):
 # Our own simple Distributed Data Loader
 
 def _peek_data_shard(file: Path):
-    # FlashSWE port change (1): a FlashSWE split dir (tokens.bin, uint32 Marin ids, no header) is one shard
+    # SWE-PreTrain port change (1): a SWE-PreTrain split dir (tokens.bin, uint32 Marin ids, no header) is one shard
     if file.is_dir():
         return len(NC.load_tokens(str(file.parent), file.name))
     # only reads the header, returns header data
@@ -369,7 +369,7 @@ def _peek_data_shard(file: Path):
     return int(header[2]) # number of tokens (claimed)
 
 def _load_data_shard(path: Path, num_tokens):
-    if path.is_dir():  # FlashSWE port change (1): memory-mapped tokens.bin of the split
+    if path.is_dir():  # SWE-PreTrain port change (1): memory-mapped tokens.bin of the split
         return NC.load_tokens(str(path.parent), path.name)
     with path.open("rb", buffering=0) as f:
         tokens = torch.empty(num_tokens, dtype=torch.uint16, pin_memory=True)
@@ -428,8 +428,8 @@ class Hyperparameters:
     input_bin : str = 'data/fineweb10B/fineweb_train_*.bin' # input .bin to train on
     input_val_bin : str = 'data/fineweb10B/fineweb_val_*.bin' # input .bin to eval validation loss on
     # optimization hyperparams
-    batch_size : int = 16 # FlashSWE 32K lock: 16 x 32768 = 524,288 tokens/step, matching 8 x 65536 (was 8)
-    sequence_length : int = 32*1024 # FlashSWE 32K lock (was 64*1024)
+    batch_size : int = 16 # SWE-PreTrain 32K lock: 16 x 32768 = 524,288 tokens/step, matching 8 x 65536 (was 8)
+    sequence_length : int = 32*1024 # SWE-PreTrain 32K lock (was 64*1024)
     num_iterations : int = 1490 # number of iterations to run
     warmup_iters : int = 0
     cooldown_iters : int = 600 # number of iterations of linear warmup/cooldown for triangular or trapezoidal schedule
@@ -439,7 +439,7 @@ class Hyperparameters:
     val_tokens : int = 10485760 # how many tokens of validation data? it's important to keep this fixed for consistent comparisons
     save_every : int = 0 # every how many steps to save the checkpoint? 0 for only at the end
 args = Hyperparameters()
-# FlashSWE port change (1): the judge passes --data/--out/--seed
+# SWE-PreTrain port change (1): the judge passes --data/--out/--seed
 _ap = argparse.ArgumentParser()
 _ap.add_argument('--data', required=True)
 _ap.add_argument('--out', required=True)
@@ -459,14 +459,14 @@ print(f"using device: {device}")
 dist.init_process_group(backend='nccl', device_id=device)
 dist.barrier()
 master_process = (rank == 0) # this process will do logging, checkpointing etc.
-clock.init(_nt.out)  # FlashSWE: after init_process_group, so the clock header records the world size
+clock.init(_nt.out)  # SWE-PreTrain: after init_process_group, so the clock header records the world size
 
 # begin logging
 logfile = None
 if master_process:
     run_id = uuid.uuid4()
     logdir = Path("logs") / f"{run_id}"
-    Path("logs").mkdir(parents=True, exist_ok=True)  # FlashSWE compat (6): clean submission copy has no logs/ dir
+    Path("logs").mkdir(parents=True, exist_ok=True)  # SWE-PreTrain compat (6): clean submission copy has no logs/ dir
     logfile = Path("logs") / f"{run_id}.txt"
     print(logfile.stem)
     # create the log file
@@ -505,7 +505,7 @@ print0(f"Validation DataLoader: total number of tokens: {val_loader.total_num_to
 print0('='*100, logonly=True)
 inputs_train, targets_train = train_loader.next_batch()
 
-model = GPT(GPTConfig(vocab_size=NC.VOCAB, num_layers=12, num_heads=6, model_dim=768))  # FlashSWE port change (2)
+model = GPT(GPTConfig(vocab_size=NC.VOCAB, num_layers=12, num_heads=6, model_dim=768))  # SWE-PreTrain port change (2)
 model = model.cuda().bfloat16()
 for m in model.modules():
     if isinstance(m, CastedLinear):
@@ -544,7 +544,7 @@ def get_lr(it):
         return decay_ratio
 schedulers = [torch.optim.lr_scheduler.LambdaLR(opt, get_lr) for opt in optimizers]
 
-sliding_window_num_blocks = torch.tensor(args.sequence_length // 128, dtype=torch.int32, device="cuda")  # FlashSWE 32K lock: fixed 32K window
+sliding_window_num_blocks = torch.tensor(args.sequence_length // 128, dtype=torch.int32, device="cuda")  # SWE-PreTrain 32K lock: fixed 32K window
 sw_num_blocks_prev = args.sequence_length // 128
 # Start training loop
 training_time_ms = 0
@@ -563,7 +563,7 @@ for step in range(args.num_iterations + 1):
         t0 = time.perf_counter()
     timed_steps = float('nan') if step <= 11 else (step - 10) + 1 # <= 11 to avoid bug in val
 
-    # FlashSWE 32K lock (8): attention window fixed at 32,768 tokens (256 blocks) from step 0 (no window warmup)
+    # SWE-PreTrain 32K lock (8): attention window fixed at 32,768 tokens (256 blocks) from step 0 (no window warmup)
     sw_num_blocks = args.sequence_length // 128
     if sw_num_blocks != sw_num_blocks_prev:
         sliding_window_num_blocks.copy_(sw_num_blocks, non_blocking=True)
@@ -606,7 +606,7 @@ for step in range(args.num_iterations + 1):
     # instead of just < num_iterations (one extra due to <=), only to do
     # the validation/sampling one last time, and then we break right here as we're done.
     if last_step:
-        if master_process:  # FlashSWE port change (4): save the final weights to --out
+        if master_process:  # SWE-PreTrain port change (4): save the final weights to --out
             NC.save_ckpt(_nt.out, NC.strip_prefix(raw_model.state_dict()),
                          dict(gpt_config=dict(vocab_size=NC.VOCAB, num_layers=12, num_heads=6, model_dim=768),
                               steps=clock.steps(), train_seconds=clock.total()), NC.data_tokenizer(_nt.data))
@@ -648,10 +648,10 @@ for step in range(args.num_iterations + 1):
     del _micro_losses
     approx_time = training_time_ms + 1000 * (time.perf_counter() - t0)
     print0(f"step:{step+1}/{args.num_iterations} train_time:{approx_time:.0f}ms step_avg:{approx_time/timed_steps:.2f}ms")
-    if not go:  # FlashSWE clock budget spent
+    if not go:  # SWE-PreTrain clock budget spent
         args.num_iterations = step + 1  # run last_step validation and save on next iteration
 
-if master_process and _train_curve:  # FlashSWE port change (9): write per-step train_curve.jsonl after clocked loop
+if master_process and _train_curve:  # SWE-PreTrain port change (9): write per-step train_curve.jsonl after clocked loop
     os.makedirs(_nt.out, exist_ok=True)
     _curve_path = os.path.join(_nt.out, "train_curve.jsonl")
     if os.path.exists(_curve_path):

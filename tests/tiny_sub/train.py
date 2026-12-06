@@ -14,7 +14,7 @@ import torch.distributed as dist
 import torch.nn.functional as F
 
 from model import Tiny, V
-from flashswe import clock
+from swe_pretrain import clock
 
 
 def main():

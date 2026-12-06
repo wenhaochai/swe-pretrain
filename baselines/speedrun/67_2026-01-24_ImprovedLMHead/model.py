@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #67 port (2026-01-24_ImprovedLMHead).
+"""SWE-PreTrain scoring interface for the speedrun #67 port (2026-01-24_ImprovedLMHead).
 
 Plain-PyTorch transcription of the record's eval forward (GPT.forward with self.training == False):
 no FlashAttention-3, no Triton kernels, no FP8 custom ops, so it runs on CPU and on any GPU.
@@ -11,7 +11,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
 CONTEXT = 32768
 LOGIT_SLAB = 2048

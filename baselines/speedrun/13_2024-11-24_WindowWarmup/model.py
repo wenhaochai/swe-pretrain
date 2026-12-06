@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #13 port (2024-11-24_WindowWarmup).
+"""SWE-PreTrain scoring interface for the speedrun #13 port (2024-11-24_WindowWarmup).
 The model classes are copied from orig_train.py (logged in
 records/track_1_short/2024-11-24_WindowWarmup/cf9e4571-c5fc-4323-abf3-a98d862ec6c8.txt);
 the only change in the copy is replacing flex_attention(..., block_mask) with
@@ -10,9 +10,9 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
-CONTEXT = 32768  # FlashSWE 32K lock
+CONTEXT = 32768  # SWE-PreTrain 32K lock
 
 
 class Rotary(torch.nn.Module):

@@ -1,4 +1,4 @@
-# Speedrun #80: 2026-04-08_PairedHeadMuon, FlashSWE 32K port
+# Speedrun #80: 2026-04-08_PairedHeadMuon, SWE-PreTrain 32K port
 
 - Record: In Muon orthogonize Q and K matrices in pairs of heads, instead of across the full 6 head matrix (`2026-04-08_PairedHeadMuon`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #80 (1.406 minutes)
@@ -26,10 +26,10 @@
    - `GPT(vocab_size=128256)` sizes `lm_head`, `embed`, and `value_embeds` (`5 * 128256 * 768`).
    - `Hyperparameters.bigram_vocab_size` resized from `50304 * 5` (`251,520`) to `128256 * 5` (`641,280`), preserving the recipe's `5 * vocab_size` ratio and 8-GPU sharding divisibility (`80,160` rows/rank).
    - `triton_kernels.py` is unchanged (its Triton fwd/bwd CE kernels read `n_cols` dynamically from `logits.shape` and already use `tl.int64` row pointers).
-3. FlashSWE clock (`train.py`).
+3. SWE-PreTrain clock (`train.py`).
    - `clock.init(--out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step in the training section. Compile/kernel warmup (whose weight and optimizer updates are reset to `initial_state`) and validation stay outside the clock.
-4. Saving (`train.py`, `_flashswe_save`).
-   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `flashswe_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt`, `config.json` (architecture, YaRN state, dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
+4. Saving (`train.py`, `_swe_pretrain_save`).
+   - Replaces `torch.save(logs/<run>/state_step*.pt)` with `swe_pretrain_common.save_ckpt(--out, ...)` on rank 0, writing `model.pt`, `config.json` (architecture, YaRN state, dtypes, step count, clocked seconds, val loss), and `tokenizer.json`.
 5. `model.py` (scoring interface).
    - Plain-PyTorch transcription of `GPT.forward` in eval mode (`self.training == False`), including per-head-pair `qk_bank` and per-layer `vo_bank`, single saved-activation backout at layer 7 (`attn_in = x_backout` for layers 8..10), right-padded per-segment causal SDPA (`NC.doc_causal_sdpa` over `NC.pack_chunk_doc_splits`, isolating `BOS` and post-`EOS` document boundaries while keeping SDPA shape/strides/backend invariant on `causal_check`), plain bf16 `relu(x @ W1^T)^2 @ W2`, `NC.chunked_logits` row-chunked head + softcap, and `out[0][None]` view for batch 1. `context = 32768`, `bos_id = 128000`.
 6. Compatibility (`train.py`).

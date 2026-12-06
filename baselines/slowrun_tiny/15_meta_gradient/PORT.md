@@ -1,4 +1,4 @@
-# Slowrun tiny #15: First-order meta-gradient every step on the MLP matrices (val loss 3.295, 14.2 min), FlashSWE port (32K lock)
+# Slowrun tiny #15: First-order meta-gradient every step on the MLP matrices (val loss 3.295, 14.2 min), SWE-PreTrain port (32K lock)
 
 - Record: First-order meta-gradient every step on the MLP matrices
 - Track and number: NanoGPT Slowrun Tiny Track (15 min), #15 (val loss 3.295, 14.2 mins)
@@ -24,16 +24,16 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader (`train.py`, `_flashswe_docs`). When given a FlashSWE split dir, `DataLoader` builds `self.doc_tokens` from
+1. Data loader (`train.py`, `_swe_pretrain_docs`). When given a SWE-PreTrain split dir, `DataLoader` builds `self.doc_tokens` from
    `<data>/<split>/{tokens.bin,offsets.npy}`: `train` selects whole sessions in `np.random.default_rng(0).permutation(N)`
-   order up to 100,000,000 tokens (`flashswe_common.slowrun_subset`: 2,297 sessions, 99,967,098 tokens, each led by BOS
+   order up to 100,000,000 tokens (`swe_pretrain_common.slowrun_subset`: 2,297 sessions, 99,967,098 tokens, each led by BOS
    128000); `dev` takes the first 10,000,000 tokens of `dev/tokens.bin`. `default_shuffle_seed` keeps
    `prepare_data.py`'s seeds (43 train, 42 val). Adds `--data`, `--out`, and offsets `--seed` by `42 + --seed` (default
    0 -> seed 42, matching the record).
 2. Vocab 128256 (`NC.VOCAB`, multiple of 64 and 256) in place of 50257/50304 in `train.py` and `cuda_kernels.py`
    (`CE_KERNEL_VOCAB_SIZE = 128256`). Validation `token_bytes` comes from `tokenizer.json` (`_marin_token_bytes`: BOS
    128000 and EOS 128001 count 0 bytes, as EOT did); `import tiktoken` is removed.
-3. FlashSWE clock: `clock.init(args.out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each
+3. SWE-PreTrain clock: `clock.init(args.out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each
    optimizer step (`precompile_iteration_stages` stays outside the clock and updates neither weights nor optimizer
    state). Training stops when the 900 s tiny-track budget is spent.
 4. Saving: after the recipe's post-loop EMA and recency-weighted epoch-checkpoint averaging, rank 0 writes

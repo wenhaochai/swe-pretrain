@@ -32,8 +32,8 @@ import triton
 import triton.language as tl
 from kernels import get_kernel
 from torch import Tensor, nn
-from flashswe import clock  # FlashSWE port change (3): the judge's training clock
-import flashswe_common as NC  # FlashSWE port changes (1), (2), (4): FlashSWE data files, vocab, checkpoint saving
+from swe_pretrain import clock  # SWE-PreTrain port change (3): the judge's training clock
+import swe_pretrain_common as NC  # SWE-PreTrain port changes (1), (2), (4): SWE-PreTrain data files, vocab, checkpoint saving
 
 dynamo.config.recompile_limit = 64
 
@@ -793,7 +793,7 @@ class Yarn(nn.Module):
         self.angular_freq = angular_freq
         # start with 0.1, inspired by 0.12 from @leloykun and learnable scalars used by @brendanh0gan https://x.com/hi_tysam/status/1879693583898591283
         self.attn_scale = 0.1
-        self.apply(3, 256)  # FlashSWE 32K lock: fix YaRN at 32,768 tokens (256 * 128) from step 0
+        self.apply(3, 256)  # SWE-PreTrain 32K lock: fix YaRN at 32,768 tokens (256 * 128) from step 0
 
     def apply(self, old_window: int, new_window: int, alpha: int=1, beta: int=32):
         rotations = args.block_size * old_window * self.angular_freq / (2 * torch.pi)
@@ -827,7 +827,7 @@ class AttnArgs:
     sin: torch.Tensor
     attn_scale: float
 
-flash_attn_interface = get_kernel("kernels-community/flash-attn3", version=1).flash_attn_interface  # FlashSWE compat (6): kernels 0.19 requires version/revision; cached FA3 build for torch 2.10+cu128
+flash_attn_interface = get_kernel("kernels-community/flash-attn3", version=1).flash_attn_interface  # SWE-PreTrain compat (6): kernels 0.19 requires version/revision; cached FA3 build for torch 2.10+cu128
 
 class CausalSelfAttention(nn.Module):
     def __init__(self, dim: int, head_dim: int, num_heads: int):
@@ -1061,11 +1061,11 @@ def _load_data_shard(file: Path):
         assert nbytes == 2 * num_tokens, "number of tokens read does not match header"
     return tokens
 
-BOS_ID = NC.BOS  # FlashSWE port change (1): Marin BOS 128000
+BOS_ID = NC.BOS  # SWE-PreTrain port change (1): Marin BOS 128000
 
 
-def _flashswe_data_generator(split_dir: str, num_tokens: int, max_seq_len: int, grad_accum_steps: int = 1, align_to_bos: bool = True):
-    # FlashSWE: BOS-aligned batching over <=32K session chunks (matching BOSFinder) when align_to_bos=True
+def _swe_pretrain_data_generator(split_dir: str, num_tokens: int, max_seq_len: int, grad_accum_steps: int = 1, align_to_bos: bool = True):
+    # SWE-PreTrain: BOS-aligned batching over <=32K session chunks (matching BOSFinder) when align_to_bos=True
     rank = dist.get_rank() if dist.is_initialized() else 0
     world_size = dist.get_world_size() if dist.is_initialized() else 1
     assert num_tokens % (world_size * grad_accum_steps) == 0, "Batch size must be divisible by world size"
@@ -1092,7 +1092,7 @@ def _flashswe_data_generator(split_dir: str, num_tokens: int, max_seq_len: int, 
             for r in range(world_size):
                 cur_len = 0
                 while cur_len <= num_tokens_local:
-                    if idx >= n_chunks:  # FlashSWE: wrap around on epoch boundary
+                    if idx >= n_chunks:  # SWE-PreTrain: wrap around on epoch boundary
                         idx = 0
                     cur = int(chunks[idx, 0])
                     c_end = min(int(chunks[idx, 1]), n_total)
@@ -1118,7 +1118,7 @@ def _flashswe_data_generator(split_dir: str, num_tokens: int, max_seq_len: int, 
             _cum_lengths[0] = 0
             _cum_lengths[1 : len(cum_lengths) + 1] = torch.from_numpy(cum_lengths)
         else:
-            if pos + num_tokens + 1 > n_total:  # FlashSWE: wrap around on epoch boundary
+            if pos + num_tokens + 1 > n_total:  # SWE-PreTrain: wrap around on epoch boundary
                 pos = 0
             a = pos + rank * num_tokens_local
             b = a + num_tokens_local
@@ -1237,8 +1237,8 @@ class DataPreloader:
         return self.data
 
 def distributed_data_generator(filename_pattern: str, num_tokens: int, max_seq_len: int, grad_accum_steps: int = 1, align_to_bos: bool = True):
-    if os.path.isdir(filename_pattern):  # FlashSWE port change (1): stream FlashSWE tokens.bin + 32K session chunks
-        yield from _flashswe_data_generator(filename_pattern, num_tokens, max_seq_len, grad_accum_steps, align_to_bos)
+    if os.path.isdir(filename_pattern):  # SWE-PreTrain port change (1): stream SWE-PreTrain tokens.bin + 32K session chunks
+        yield from _swe_pretrain_data_generator(filename_pattern, num_tokens, max_seq_len, grad_accum_steps, align_to_bos)
         return
     # align_to_bos: each sequence begins with Beginning of Sequence token, sequences truncated to max_seq_len
     rank = dist.get_rank() if dist.is_initialized() else 0
@@ -1320,9 +1320,9 @@ class Hyperparameters:
     train_files: str = "data/fineweb10B/fineweb_train_*.bin" # input .bin to train on
     val_files: str = "data/fineweb10B/fineweb_val_*.bin" # input .bin to eval validation loss on
     val_tokens: int = 10485760 # how many tokens of validation data? it's important to keep this fixed for consistent comparisons
-    train_batch_size: int = 1 * 32768 * 8  # FlashSWE 32K lock: 1x 32,768/GPU = 262,144 (exact match to 2048 * 16 * 8)
-    train_max_seq_len: int = 32768  # FlashSWE 32K lock: 32,768 tokens per sequence
-    val_batch_size: int = 32768 * 8  # FlashSWE 32K lock: 1x 32,768/GPU (avoids 67 GiB eval logit OOM at V=128256)
+    train_batch_size: int = 1 * 32768 * 8  # SWE-PreTrain 32K lock: 1x 32,768/GPU = 262,144 (exact match to 2048 * 16 * 8)
+    train_max_seq_len: int = 32768  # SWE-PreTrain 32K lock: 32,768 tokens per sequence
+    val_batch_size: int = 32768 * 8  # SWE-PreTrain 32K lock: 1x 32,768/GPU (avoids 67 GiB eval logit OOM at V=128256)
     # optimization
     num_scheduled_iterations: int = 2205  # number of steps to complete lr and ws schedule
     num_extension_iterations: int = 40  # number of steps to continue training at final lr and ws
@@ -1334,9 +1334,9 @@ class Hyperparameters:
     save_checkpoint: bool = False
     # attention masking
     block_size: int = 128
-    ws_schedule: tuple = (256,)  # FlashSWE 32K lock: 256 * 128 = 32,768 fixed from step 0
-    ws_final: int = 256  # FlashSWE 32K lock: 32,768
-    ws_validate_post_yarn_ext: int = 256  # FlashSWE 32K lock: 32,768
+    ws_schedule: tuple = (256,)  # SWE-PreTrain 32K lock: 256 * 128 = 32,768 fixed from step 0
+    ws_final: int = 256  # SWE-PreTrain 32K lock: 32,768
+    ws_validate_post_yarn_ext: int = 256  # SWE-PreTrain 32K lock: 32,768
 
 args = Hyperparameters()
 _ap = argparse.ArgumentParser()
@@ -1358,7 +1358,7 @@ torch.cuda.set_device(device)
 dist.init_process_group(backend="nccl", device_id=device)
 dist.barrier()
 master_process = (rank == 0) # this process will do logging, checkpointing etc.
-clock.init(_nt.out)  # FlashSWE port change (3): init clock after process group
+clock.init(_nt.out)  # SWE-PreTrain port change (3): init clock after process group
 if _nt.seed != 0:
     torch.manual_seed(_nt.seed)
     torch.cuda.manual_seed_all(_nt.seed)
@@ -1392,7 +1392,7 @@ print0(nvidia_smi())
 print0("="*100)
 
 model: nn.Module = GPT(
-    vocab_size=NC.VOCAB,  # FlashSWE port change (2): Marin vocab 128256 (already a multiple of 128)
+    vocab_size=NC.VOCAB,  # SWE-PreTrain port change (2): Marin vocab 128256 (already a multiple of 128)
     num_layers=12,
     num_heads=6,
     head_dim=128,
@@ -1439,7 +1439,7 @@ def get_lr(step: int):
     return lr
 
 def get_ws(step: int):
-    # FlashSWE 32K lock: both short and long windows are fixed at 32,768 (256 * 128)
+    # SWE-PreTrain 32K lock: both short and long windows are fixed at 32,768 (256 * 128)
     if step >= args.num_scheduled_iterations:
         return args.ws_final, args.ws_final
     x = step / args.num_scheduled_iterations
@@ -1532,7 +1532,7 @@ t0 = time.perf_counter()
 # begin training
 train_steps = args.num_iterations
 ws_short, ws_long = get_ws(0)
-_train_curve = []  # FlashSWE training-loss log: (step, train_seconds, loss_nats_per_token_tensor)
+_train_curve = []  # SWE-PreTrain training-loss log: (step, train_seconds, loss_nats_per_token_tensor)
 for step in range(train_steps + 1):
     last_step = (step == train_steps)
     ws_short, new_ws_long = get_ws(step)
@@ -1570,7 +1570,7 @@ for step in range(train_steps + 1):
             _curve_losses = torch.stack([_pt[2] for _pt in _train_curve])
             dist.all_reduce(_curve_losses, op=dist.ReduceOp.AVG)
         if master_process:
-            # FlashSWE training-loss log: write <out>/train_curve.jsonl after clocked loop
+            # SWE-PreTrain training-loss log: write <out>/train_curve.jsonl after clocked loop
             os.makedirs(_nt.out, exist_ok=True)
             _curve_path = os.path.join(_nt.out, "train_curve.jsonl")
             if os.path.exists(_curve_path):
@@ -1578,7 +1578,7 @@ for step in range(train_steps + 1):
             if _train_curve:
                 for (_s, _ts, _), _lv in zip(_train_curve, _curve_losses.tolist()):
                     NC.log_train_point(_nt.out, _s, _lv, train_seconds=_ts)
-            # FlashSWE port change (4): save final weights to --out
+            # SWE-PreTrain port change (4): save final weights to --out
             NC.save_ckpt(
                 _nt.out,
                 NC.strip_prefix(model.state_dict()),

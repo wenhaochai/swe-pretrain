@@ -1,4 +1,4 @@
-# Slowrun tiny #5: Update warmdown ratio (val loss 3.383, 14.6 min), FlashSWE port (32K context lock)
+# Slowrun tiny #5: Update warmdown ratio (val loss 3.383, 14.6 min), SWE-PreTrain port (32K context lock)
 
 - Record: Update warmdown ratio
 - Track and number: NanoGPT Slowrun Tiny Track (15 min), #05 (val loss 3.383, 14.6 mins)
@@ -25,8 +25,8 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `DataLoader` builds `prepare_data.py`'s sequences in memory when given a FlashSWE split dir
-   (`_flashswe_sequences`): train = whole sessions of `train/tokens.bin` in `np.random.default_rng(0).permutation(N)`
+1. Data loader. `DataLoader` builds `prepare_data.py`'s sequences in memory when given a SWE-PreTrain split dir
+   (`_swe_pretrain_sequences`): train = whole sessions of `train/tokens.bin` in `np.random.default_rng(0).permutation(N)`
    order (`NC.slowrun_subset`, 2,297 sessions, 99,967,098 tokens) concatenated into a flat stream (each session led by
    BOS 128000 and ended by EOS 128001); validation = first 10,000,000 tokens of `dev/tokens.bin`. Both are split into
    consecutive `(T+1)`-token sequences (remainder dropped) and shuffled with `RandomState(43)` (train) and
@@ -35,7 +35,7 @@
 2. Vocab 128256 (`NC.VOCAB`) in place of tiktoken GPT-2's 50257 (already a multiple of 64 and divisible by 8 for ZeRO-2
    AdamW sharding). `token_bytes` (validation BPB only) comes from the Marin tokenizer (`_marin_token_bytes`: byte-level
    BPE bytes per token; BOS/EOS count 0 bytes, as EOT did). `import tiktoken` is removed.
-3. FlashSWE clock: `clock.init(args.out)` after `dist.init_process_group`, `clock.start()` after `t0`, `clock.stop()`
+3. SWE-PreTrain clock: `clock.init(args.out)` after `dist.init_process_group`, `clock.start()` after `t0`, `clock.stop()`
    after `dt`; the loop breaks when the 900 s budget (= the tiny track's 15-minute cap) is spent.
 4. Saving: after the loop, rank 0 writes `NC.save_ckpt(args.out, ...)` (`model.pt`, `config.json`, `tokenizer.json`).
 5. `model.py`: copies the record's model classes; scoring takes the recipe's SDPA path of `flash_attn_func` (CPU- and

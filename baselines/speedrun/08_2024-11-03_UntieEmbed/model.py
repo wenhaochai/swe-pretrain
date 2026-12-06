@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #8 port (2024-11-03_UntieEmbed).
+"""SWE-PreTrain scoring interface for the speedrun #8 port (2024-11-03_UntieEmbed).
 The model classes are copied unchanged from orig_train.py (logged in
 records/track_1_short/2024-11-03_UntieEmbed/d6b50d71-f419-4d26-bb39-a60d55ae7a04.txt);
 logits_full() runs the same forward on every position (without the single-last-token inference shortcut).
@@ -9,9 +9,9 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
-CONTEXT = 32768  # FlashSWE 32K lock
+CONTEXT = 32768  # SWE-PreTrain 32K lock
 
 
 class Rotary(torch.nn.Module):

@@ -52,7 +52,7 @@ CONFIG = dict(
     mlp_up_softcap=25.0,
     loop_start=3,
     loop_end=9,
-    loop_num_passes=1,   # FlashSWE: single-pass NoPE Inkling (relative lag bias removed, no RoPE)
+    loop_num_passes=1,   # SWE-PreTrain: single-pass NoPE Inkling (relative lag bias removed, no RoPE)
     loop_gate_rank=16,
     eps=1e-6,
     seq_len=32768,
@@ -89,7 +89,7 @@ def softcap(x: torch.Tensor, cap: float) -> torch.Tensor:
 
 
 # --------------------------------------------------------------------------------------------- document indexing
-# FlashSWE: per-document causal boundary indexing across packed 32K windows (new doc after EOS 128001)
+# SWE-PreTrain: per-document causal boundary indexing across packed 32K windows (new doc after EOS 128001)
 def doc_boundaries(ids_2d: torch.Tensor):
     """ids [B, T] (CPU or GPU) -> cu_seqlens int32 over flattened B*T tokens (new doc at window start and after EOS)."""
     B, T = ids_2d.shape
@@ -380,7 +380,7 @@ if _HAS_TRITON:
 
 class _InklingTritonAttn(torch.autograd.Function):
     """Fused Triton attention with GQA, per-document bounds, sliding/full masking, and per-token attention sinks
-    (FlashSWE: relative lag bias removed)."""
+    (SWE-PreTrain: relative lag bias removed)."""
 
     @staticmethod
     def forward(ctx, q, k, v, sinks, doc_start, doc_end, is_sliding: bool, window: int):
@@ -759,13 +759,13 @@ class Block(nn.Module):
         self.o_gate_proj = nn.Linear(D, H * hd, bias=False)
         self.o_proj = nn.Linear(H * hd, D, bias=False)
         self.sink_proj = nn.Linear(D, H, bias=False)
-        # FlashSWE: rel_linear, rel_scale, rel_proj removed (no relative lag bias)
+        # SWE-PreTrain: rel_linear, rel_scale, rel_proj removed (no relative lag bias)
 
         # Post-sublayer short causal convolutions (3-D -> Adam)
         self.post_attn_sconv = nn.Parameter(torch.zeros(sconv, 1, D))
         self.post_mlp_sconv = nn.Parameter(torch.zeros(sconv, 1, D))
 
-        # FlashSWE: dense Softcapped SwiGLU FFN (inter=672) replacing 128-expert SparseMoeBlock for iso-param dense ablation
+        # SWE-PreTrain: dense Softcapped SwiGLU FFN (inter=672) replacing 128-expert SparseMoeBlock for iso-param dense ablation
         self.gate_proj = nn.Linear(D, I, bias=False)
         self.up_proj = nn.Linear(D, I, bias=False)
         self.down_proj = nn.Linear(I, D, bias=False)
@@ -1009,7 +1009,7 @@ class Inkling2Mini(nn.Module):
 
 
 class _M:
-    """FlashSWE scoring model wrapper."""
+    """SWE-PreTrain scoring model wrapper."""
 
     def __init__(self, model: Inkling2Mini, tok, device: torch.device, context: int, num_passes: int | None = None):
         self.model, self.tok, self.device = model, tok, device

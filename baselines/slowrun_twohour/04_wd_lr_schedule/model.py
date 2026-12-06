@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for Slowrun two-hour #4 (anti-phase WD sawtooth + sqrt warmdown, qlabs-eng/slowrun
+"""SWE-PreTrain scoring interface for Slowrun two-hour #4 (anti-phase WD sawtooth + sqrt warmdown, qlabs-eng/slowrun
 2ce395d5 two_hour/train.py). Context = 32,768 (32K lock). Scoring uses SDPA causal attention (CPU and CUDA compatible)
 and row-chunked softcap head; when >= 2 late epoch checkpoints are saved, evaluates the recipe's recency-weighted
 probability average."""
@@ -11,7 +11,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
 DEPTH, N_EMBD, N_HEAD = 30, 1792, 14
 MAX_SEQ_LEN = NC.CONTEXT_32K
@@ -42,7 +42,7 @@ def _sdpa_attention(q, k, v, window_size, enable_gqa, softmax_scale=None):
 
 
 def flash_attn_func(q, k, v, causal=False, window_size=(-1, -1), softmax_scale=None):
-    # FlashSWE: SDPA causal path for scoring (full 32,768 window under 32K lock, CPU and CUDA compatible)
+    # SWE-PreTrain: SDPA causal path for scoring (full 32,768 window under 32K lock, CPU and CUDA compatible)
     q, k, v = q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2)
     enable_gqa = q.size(1) != k.size(1)
     return _sdpa_attention(q, k, v, window_size, enable_gqa, softmax_scale=softmax_scale).transpose(1, 2)
@@ -201,7 +201,7 @@ class GPT(nn.Module):
         super().__init__()
         self.config = config
         self.window_pattern = config.window_pattern.upper()
-        self.short_window = config.sequence_len  # FlashSWE: 32K lock: every window = 32,768
+        self.short_window = config.sequence_len  # SWE-PreTrain: 32K lock: every window = 32,768
         self.long_window = config.sequence_len
         self.window_sizes = self._compute_window_sizes(self.short_window, self.long_window)
         padded_vocab = ((config.vocab_size + pad_vocab_size_to - 1) // pad_vocab_size_to) * pad_vocab_size_to
@@ -298,7 +298,7 @@ def _head_logits(m, h_chunk, vocab_size, logit_cap):
 
 
 def _ensemble_window_logprobs(ids_1b, model, member_states, log_ws, vocab_size, logit_cap, chunk=2048):
-    # FlashSWE: single-GPU-model streaming + mmap CPU checkpoints keeps 11-model causal_check < 42 GiB VRAM;
+    # SWE-PreTrain: single-GPU-model streaming + mmap CPU checkpoints keeps 11-model causal_check < 42 GiB VRAM;
     # every member runs under post-training model._dupe_layers/_dupe_loops, matching orig_train.py evaluate_bpb_logit_avg
     T = ids_1b.size(1)
     out = torch.empty(T, vocab_size, dtype=torch.float32, device=ids_1b.device)
@@ -332,7 +332,7 @@ def _build_gpt(cfg, state, device, dupe_layers, dupe_loops, bf16_weights=False):
             p.copy_(state[n])
     if device.type == "cuda":
         m.transformer.wte.to(dtype=torch.bfloat16)
-        if bf16_weights:  # FlashSWE: keep 11-checkpoint ensemble weights in bf16 (matching autocast) to fit 80 GiB H100
+        if bf16_weights:  # SWE-PreTrain: keep 11-checkpoint ensemble weights in bf16 (matching autocast) to fit 80 GiB H100
             for mod in m.modules():
                 if isinstance(mod, nn.Linear):
                     mod.to(dtype=torch.bfloat16)
@@ -358,7 +358,7 @@ def load(ckpt_dir, device):
             sd = torch.load(os.path.join(ckpt_dir, e["file"]), map_location="cpu", weights_only=True, mmap=True)
             member_states.append(sd)
             weights.append(float(e["weight"]))
-        # FlashSWE: orig_train.py evaluates all ensemble checkpoints on post-training orig_model (final dupe_layers/loops)
+        # SWE-PreTrain: orig_train.py evaluates all ensemble checkpoints on post-training orig_model (final dupe_layers/loops)
         model = _build_gpt(cfg, member_states[-1], device, meta.get("dupe_layers"), int(meta.get("dupe_loops", 0)),
                            bf16_weights=(device.type == "cuda"))
         w_sum = sum(weights)

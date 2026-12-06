@@ -1,4 +1,4 @@
-# Speedrun #52: 2025-12-21_SmoothedScalars (2.037 min), FlashSWE 32K port
+# Speedrun #52: 2025-12-21_SmoothedScalars (2.037 min), SWE-PreTrain 32K port
 
 - Record: Smooth scalars via beta increase, decrease smear gate lr, freeze scalars during transitions, adam all reduce (`2025-12-21_SmoothedScalars`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #52 (2.037 minutes)
@@ -17,21 +17,21 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader (`_flashswe_data_generator`, `distributed_data_generator`).
-   - Streams `<data>/{train,dev}/{tokens.bin,offsets.npy}` via `flashswe_common` (`uint32` Marin token IDs, `BOS_ID = 128000` in place of GPT-2's `50256`), greedily packing `<= 32,768` session chunks via the recipe's `BOSFinder.next_batch` aligner (`NC.chunk_offsets`) when `align_to_bos=True` and reading contiguous 32K-chunked slices when `align_to_bos=False`. Builds no new files or shards.
+1. Data loader (`_swe_pretrain_data_generator`, `distributed_data_generator`).
+   - Streams `<data>/{train,dev}/{tokens.bin,offsets.npy}` via `swe_pretrain_common` (`uint32` Marin token IDs, `BOS_ID = 128000` in place of GPT-2's `50256`), greedily packing `<= 32,768` session chunks via the recipe's `BOSFinder.next_batch` aligner (`NC.chunk_offsets`) when `align_to_bos=True` and reading contiguous 32K-chunked slices when `align_to_bos=False`. Builds no new files or shards.
    - Pads `cu_seqlens` to the recipe's own FA3 document-slot count, `next_multiple_of_n(num_tokens_local // 300, n=128)`: 128 slots at 1 x 32K sequence per GPU and 256 at 2 (stage 2 and extension). A packed 32K sequence holds at most 9 documents, so no boundary is dropped.
    - Adds `--data`, `--out`, `--seed` CLI arguments (`--seed 0` keeps the record's unseeded behavior; non-zero `--seed` seeds CPU and CUDA RNGs after `dist.init_process_group`).
    - Validation stays every 250 steps and on the final step on `<data>/dev/tokens.bin` (10,485,760 tokens, outside the training clock; trains nothing).
 2. Vocab size `128256` (`NC.VOCAB`, already a multiple of 128) in place of `50257` (padded to `50304`). Sizes `lm_head` and the three `value_embeds` tables. No other GPT-2-specific tables exist in #52.
-3. FlashSWE clock: `clock.init(_nt.out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step in the `TRAINING SECTION`. Untimed kernel warmup (whose weight, YaRN, and optimizer state updates are reset to `initial_state` before step 0) and validation stay outside the clock.
+3. SWE-PreTrain clock: `clock.init(_nt.out)` after `dist.init_process_group`; `clock.start()` / `clock.stop()` around each optimizer step in the `TRAINING SECTION`. Untimed kernel warmup (whose weight, YaRN, and optimizer state updates are reset to `initial_state` before step 0) and validation stay outside the clock.
 4. Saving: at `last_step`, rank 0 writes `<out>/{model.pt, config.json, tokenizer.json}` via `NC.save_ckpt`.
-5. `model.py`: standalone FlashSWE scoring interface (`load(ckpt_dir, device) -> NC.Model`, `context = 32768`, `bos_id = 128000`) transcribing `GPT.forward` in eval mode with right-padded per-segment causal `F.scaled_dot_product_attention` (`NC.doc_causal_sdpa` over `NC.pack_chunk_doc_splits`, keeping SDPA shape/strides/backend invariant to future `BOS`/`EOS` tokens), exact parameter dtypes (`bf16` embeddings/linears, `fp32` QKVO/MLP/scalars), partial key offset on layers `(3, 10)`, and row-chunked `NC.chunked_logits` (`out[0][None]` for batch 1).
+5. `model.py`: standalone SWE-PreTrain scoring interface (`load(ckpt_dir, device) -> NC.Model`, `context = 32768`, `bos_id = 128000`) transcribing `GPT.forward` in eval mode with right-padded per-segment causal `F.scaled_dot_product_attention` (`NC.doc_causal_sdpa` over `NC.pack_chunk_doc_splits`, keeping SDPA shape/strides/backend invariant to future `BOS`/`EOS` tokens), exact parameter dtypes (`bf16` embeddings/linears, `fp32` QKVO/MLP/scalars), partial key offset on layers `(3, 10)`, and row-chunked `NC.chunked_logits` (`out[0][None]` for batch 1).
 6. Compatibility fixes (`torch 2.10.0+cu128`, `triton 3.6.0`, offline H100):
    - Uses `get_kernel("kernels-community/flash-attn3", version=1).flash_attn_interface` (`kernels 0.19` requires an explicit version, and `kernels-community/flash-attn3` v1 is cached offline for `torch 2.10.0+cu128`).
    - Binds the startup dummy `.backward()` tensor to `LOCAL_RANK` instead of rank 0.
    - Slabs `lm_head + softcap + cross_entropy` in 16,384-token slices (mathematically identical sum of per-token losses) so `[T, 128256]` never exceeds `2^31 - 1` elements (`16384 * 128256 = 2.10e9 < 2^31`) or OOMs 80 GB HBM at `T = 65,536` / eval.
    - Caps untimed validation kernel-warmup iterations to 4 steps (`min(4, val_steps)`).
-7. Wrap-around: `_flashswe_data_generator` wraps `idx` / `pos` to 0 at epoch end (not reached in 2,000 steps: `706.0M < 2.07B` train tokens).
+7. Wrap-around: `_swe_pretrain_data_generator` wraps `idx` / `pos` to 0 at epoch end (not reached in 2,000 steps: `706.0M < 2.07B` train tokens).
 8. 32K context lock (`docs/PORTING_32K.md`):
    - `train_max_seq_len = 32768` (was `2048`).
    - All attention windows (`ws_schedule`, `ws_final`, `ws_validate_post_yarn_ext`, and both `ws_short` and `ws_long` in `get_ws`) are fixed at `256 * 128 = 32,768` tokens from step 0. Partial key offset (`key_shift`) stays on layers `3` and `10` (`[i in (3, 10) ...]`), matching the recipe's long-window layers.

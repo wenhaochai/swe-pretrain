@@ -1,6 +1,6 @@
-"""FlashSWE scoring interface for speedrun #88 (2026-07-13_PrefixTokenPrediction, 32K context lock).
+"""SWE-PreTrain scoring interface for speedrun #88 (2026-07-13_PrefixTokenPrediction, 32K context lock).
 
-load(out, device) -> flashswe_common.Model. Plain-PyTorch transcription of GPT.forward in eval mode (self.training False)
+load(out, device) -> swe_pretrain_common.Model. Plain-PyTorch transcription of GPT.forward in eval mode (self.training False)
 so it runs on CPU and on any GPU without FA3 or custom Triton kernels.
 """
 import math
@@ -9,14 +9,14 @@ import os
 import torch
 import torch.nn.functional as F
 
-from flashswe_common import BOS, EOS, CONTEXT_32K, Model, chunked_logits, load_ckpt, pack_chunk_doc_ids
+from swe_pretrain_common import BOS, EOS, CONTEXT_32K, Model, chunked_logits, load_ckpt, pack_chunk_doc_ids
 
 PAIRED_HEAD_LAYERS = (0, 2, 5, 9)
 CACHE_LAYERS = (3, 7)
 XSA_LAYERS = frozenset((1, 3, 4, 7, 8, 10))
 KEY_OFFSET_LAYERS = frozenset((3, 10))
 
-CONTEXT = int(os.environ.get("FLASHSWE_CONTEXT", str(CONTEXT_32K)))
+CONTEXT = int(os.environ.get("SWE_PRETRAIN_CONTEXT", str(CONTEXT_32K)))
 
 
 def norm(x):
@@ -28,7 +28,7 @@ def bigram_hash(x, bg_vocab_size):
     out = x.to(torch.int32).clone()
     out[0] = mod
     if out.numel() > 1:
-        # FlashSWE: hash (mod, x[1]) at position 1 to match get_bigram_hash in train.py
+        # SWE-PreTrain: hash (mod, x[1]) at position 1 to match get_bigram_hash in train.py
         out[1:] = torch.bitwise_xor(36313 * out[1:], 27191 * out[:-1]) % mod
     return out.to(torch.int64)
 
@@ -282,7 +282,7 @@ def load(out, device):
 
 def _cpu_check_tiny(out, tok_path):
     """Build a small random record-#88 checkpoint for recipes/common/cpu_check.py."""
-    from flashswe_common import VOCAB, save_ckpt
+    from swe_pretrain_common import VOCAB, save_ckpt
     V, D, H, hd, L = VOCAB, 768, 6, 128, 11
     bgV, bg_dim = 4096, 192
     bf = torch.bfloat16

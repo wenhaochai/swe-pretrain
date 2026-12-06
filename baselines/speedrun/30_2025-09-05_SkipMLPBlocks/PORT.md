@@ -1,4 +1,4 @@
-# Speedrun #30: 2025-09-05_SkipMLPBlocks (2.717 min), FlashSWE port (32K context lock)
+# Speedrun #30: 2025-09-05_SkipMLPBlocks (2.717 min), SWE-PreTrain port (32K context lock)
 
 - Record: Drop first MLP layer (`2025-09-05_SkipMLPBlocks`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #30 (2.717 minutes)
@@ -26,8 +26,8 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader (`_flashswe_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
-   via `flashswe_common` (`uint32` memmap, `BOS_ID = 128000`). Adds `--data`, `--out`, `--seed` CLI arguments (`--seed 0`
+1. Data loader (`_swe_pretrain_data_generator`, `distributed_data_generator`): reads `<data>/{train,dev}/{tokens.bin,offsets.npy}`
+   via `swe_pretrain_common` (`uint32` memmap, `BOS_ID = 128000`). Adds `--data`, `--out`, `--seed` CLI arguments (`--seed 0`
    keeps the record's unseeded run; non-zero seeds `torch.manual_seed`). Validation stays (every 125 steps and final step
    on `dev/tokens.bin`, unaligned as in the record, outside the clock; trains nothing).
 2. Vocab size: `vocab_size = 128256` (`NC.VOCAB`, already a multiple of 128) in place of `50257` (padded to `50304`).
@@ -47,7 +47,7 @@
      FA3 build for `torch 2.10.0+cu128` on offline nodes).
    - Binds the startup dummy `.backward()` tensor to `LOCAL_RANK` instead of rank 0, and creates parent dirs for
      `logfile`.
-7. Wrap-around: `_flashswe_data_generator` wraps `idx` / `pos` to 0 at epoch end (not reached in 1,705 steps:
+7. Wrap-around: `_swe_pretrain_data_generator` wraps `idx` / `pos` to 0 at epoch end (not reached in 1,705 steps:
    893.9M < 2.07B train tokens).
 8. 32K lock (`docs/PORTING_32K.md`):
    - `train_max_seq_len = 32768` (was `128 * 16 = 2048`).

@@ -1,4 +1,4 @@
-# Speedrun #5: 2024-10-14_ModernArch (Pad embeddings, ReLU², zero-init projections, QK-norm, 15.2 min), FlashSWE port (32K context lock)
+# Speedrun #5: 2024-10-14_ModernArch (Pad embeddings, ReLU², zero-init projections, QK-norm, 15.2 min), SWE-PreTrain port (32K context lock)
 
 - Record: Pad embeddings, ReLU², zero-init projections, QK-norm (`2024-10-14_ModernArch`)
 - Track and number: modded-nanogpt Speedrun (Track 1 short), #05 (15.2 minutes)
@@ -25,13 +25,13 @@
 
 ## Port changes (full diff in `PORT.diff`)
 
-1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a FlashSWE split dir and memory-map its `tokens.bin` (uint32
+1. Data loader. `_peek_data_shard` / `_load_data_shard` accept a SWE-PreTrain split dir and memory-map its `tokens.bin` (uint32
    Marin ids) as one shard; `DistributedDataLoader` treats a directory as a single-shard list and casts slices via `int64`
    to `torch.long`. Batching is the recipe's own (contiguous tokens per rank, no document alignment or document mask).
    `argparse` for `--data/--out/--seed` is added after `Hyperparameters()` (`--seed` accepted and unused: the record is
    unseeded).
 2. Vocab 128256 (`NC.VOCAB`) in place of 50304 (128256 is already a multiple of 128).
-3. FlashSWE clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
+3. SWE-PreTrain clock: `clock.init(_nt.out)` after `dist.init_process_group`, `clock.start()` / `clock.stop()` around the
    `TRAINING SECTION`. If the budget is spent early, `args.num_iterations = step + 1` runs the final validation and save
    on the next pass.
 4. Saving: `torch.save('logs/%s/state_step%06d.pt')` becomes `NC.save_ckpt(_nt.out, ...)` on rank 0.

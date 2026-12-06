@@ -33,10 +33,10 @@ import torch.distributed as dist
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-for _p in (os.environ.get("FLASHSWE_ROOT"), os.path.dirname(os.path.dirname(HERE))):
-    if _p and os.path.isdir(os.path.join(_p, "flashswe")) and _p not in sys.path:
+for _p in (os.environ.get("SWE_PRETRAIN_ROOT"), os.path.dirname(os.path.dirname(HERE))):
+    if _p and os.path.isdir(os.path.join(_p, "swe_pretrain")) and _p not in sys.path:
         sys.path.append(_p)
-from flashswe import clock  # noqa: E402
+from swe_pretrain import clock  # noqa: E402
 
 import model as M  # noqa: E402
 
@@ -428,8 +428,8 @@ def main():
         if args.wandb:
             try:
                 import wandb
-                wb = wandb.init(project="flashswe", name=args.wandb, config=vars(args),
-                                mode=os.environ.get("FLASHSWE_WANDB_MODE", "offline"))
+                wb = wandb.init(project="swe_pretrain", name=args.wandb, config=vars(args),
+                                mode=os.environ.get("SWE_PRETRAIN_WANDB_MODE", "offline"))
             except Exception as e:
                 print("wandb off:", e, flush=True)
         logf = open(os.path.join(args.out, "train_log.jsonl"), "w", buffering=1)

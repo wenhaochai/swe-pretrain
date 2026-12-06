@@ -1,4 +1,4 @@
-"""Inkling 2 Mini single-pass without relative lag bias (`inkling_2_mini_p1_nope`, NoPE) + MuonH trainer for the FlashSWE iso-parameter architecture ablation,
+"""Inkling 2 Mini single-pass without relative lag bias (`inkling_2_mini_p1_nope`, NoPE) + MuonH trainer for the SWE-PreTrain iso-parameter architecture ablation,
 adapted from `baselines/qwen3_130m/train.py` (`docs/PORTING_32K.md`):
 
     torchrun --standalone --nproc_per_node=8 train.py --data <dir> --out <dir> --seed <int>
@@ -36,12 +36,12 @@ import torch.distributed as dist
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-for _p in (os.environ.get("FLASHSWE_ROOT"), os.path.dirname(os.path.dirname(HERE)),
+for _p in (os.environ.get("SWE_PRETRAIN_ROOT"), os.path.dirname(os.path.dirname(HERE)),
            os.path.abspath(os.path.join(HERE, "..", "..", ".."))):
-    if _p and os.path.isdir(os.path.join(_p, "flashswe")) and _p not in sys.path:
+    if _p and os.path.isdir(os.path.join(_p, "swe_pretrain")) and _p not in sys.path:
         sys.path.append(_p)
-from flashswe import clock  # noqa: E402
-import flashswe_common as NC  # noqa: E402  # FlashSWE: data tokenizer lookup + per-step train_curve.jsonl logging
+from swe_pretrain import clock  # noqa: E402
+import swe_pretrain_common as NC  # noqa: E402  # SWE-PreTrain: data tokenizer lookup + per-step train_curve.jsonl logging
 
 import model as M  # noqa: E402
 
@@ -52,14 +52,14 @@ def parse():
     ap.add_argument("--out", required=True)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--tokenizer", default=None, help="Path to tokenizer.json (defaults to <data>/tokenizer/tokenizer.json)")
-    # FlashSWE: arch-ablation protocol runs at lr_mult = 1.0 (overridable via LR_MULT or --lr_mult)
+    # SWE-PreTrain: arch-ablation protocol runs at lr_mult = 1.0 (overridable via LR_MULT or --lr_mult)
     ap.add_argument("--lr_mult", type=float, default=float(os.environ.get("LR_MULT", "1.0")))
     ap.add_argument("--steps", type=int, default=4959)
     ap.add_argument("--batch", type=int, default=int(os.environ.get("BATCH_SIZE", "16")))        # windows per step (global)
     ap.add_argument("--seq_len", type=int, default=int(os.environ.get("SEQ_LEN", "32768")))
     ap.add_argument("--eval_split", default="dev")
     ap.add_argument("--eval_windows", type=int, default=0)  # 0 = all
-    ap.add_argument("--time_schedule", type=int, default=int(os.environ.get("FLASHSWE_TIME_SCHEDULE", "0")))  # FlashSWE: step-based schedule (time-aware OFF per protocol)
+    ap.add_argument("--time_schedule", type=int, default=int(os.environ.get("SWE_PRETRAIN_TIME_SCHEDULE", "0")))  # SWE-PreTrain: step-based schedule (time-aware OFF per protocol)
     ap.add_argument("--max_steps", type=int, default=int(os.environ.get("MAX_STEPS", "0")))
     ap.add_argument("--compile", type=int, default=1)
     ap.add_argument("--ce_chunk", type=int, default=8192)
@@ -109,7 +109,7 @@ class Loader:
             uniq = torch.from_numpy(np.unique(np.concatenate(allw)))   # rows of the embedding with a gradient this step
             t = torch.from_numpy(ids)
             cu, mx = M.doc_boundaries(t)
-            if torch.cuda.is_available():   # FlashSWE: pin host buffers on GPU; plain tensors on CPU
+            if torch.cuda.is_available():   # SWE-PreTrain: pin host buffers on GPU; plain tensors on CPU
                 self.q.put((t.flatten().pin_memory(), cu.pin_memory(), mx, uniq.pin_memory()))
             else:
                 self.q.put((t.flatten(), cu, mx, uniq))
@@ -216,7 +216,7 @@ class MuonH:
             self.groups.setdefault(key, []).append(i)
         self.head = model.lm_head.weight
         self.h_mu, self.h_nu, self.t = torch.zeros_like(self.head), torch.zeros_like(self.head), 0
-        # FlashSWE: route embed + 1-D norms/scales/queries + 3-D AttnRes/message queries and short-conv taps to Adam
+        # SWE-PreTrain: route embed + 1-D norms/scales/queries + 3-D AttnRes/message queries and short-conv taps to Adam
         self.adam_params = [model.embed.weight] + [p for p in model.parameters() if p.ndim != 2 and p.requires_grad]
         n_all = sum(p.numel() for p in model.parameters() if p.requires_grad)
         assert sum(p.numel() for p in self.muon + [self.head] + self.adam_params) == n_all
@@ -324,7 +324,7 @@ def flops_per_token(c, T, num_passes=None):
     n_slide = len(visit_indices) - n_full
     n_msg_visits = max(0, n_passes - 1) * (loop_e - loop_s)
 
-    # Dense linear + sconv FLOPs per visit (FlashSWE: relative lag bias projections removed)
+    # Dense linear + sconv FLOPs per visit (SWE-PreTrain: relative lag bias projections removed)
     attn_proj = 2 * D * (H * hd + 2 * KV * hd + 2 * H * hd + H)
     sconv_post = 2 * sconv * (2 * D)
     sconv_kv_static = 2 * sconv * (2 * KV * hd)
@@ -358,7 +358,7 @@ def main():
         torch.cuda.set_device(local)
         device = torch.device("cuda", local)
         torch.backends.cuda.matmul.allow_tf32 = True   # f32 matmuls are only the Newton-Schulz iterations
-    else:   # FlashSWE: CPU gloo fallback for unit and smoke tests without GPUs
+    else:   # SWE-PreTrain: CPU gloo fallback for unit and smoke tests without GPUs
         dist.init_process_group("gloo")
         rank, world = dist.get_rank(), dist.get_world_size()
         device = torch.device("cpu")
@@ -368,7 +368,7 @@ def main():
     if rank == 0:
         os.makedirs(args.out, exist_ok=True)
 
-    # FlashSWE: resumable checkpoint support (<out>/resume/ckpt.pt + NC.resume_clock) for multi-segment runs
+    # SWE-PreTrain: resumable checkpoint support (<out>/resume/ckpt.pt + NC.resume_clock) for multi-segment runs
     resume_dir = os.path.join(args.out, "resume")
     resume_path = os.path.join(resume_dir, "ckpt.pt")
     has_resume = os.path.isfile(resume_path)
@@ -379,9 +379,9 @@ def main():
     else:
         clock.init(args.out)
 
-    model = M.Inkling2Mini(dict(M.CONFIG, seq_len=T)).to(device)   # FlashSWE: Inkling 2 Mini dense variant
+    model = M.Inkling2Mini(dict(M.CONFIG, seq_len=T)).to(device)   # SWE-PreTrain: Inkling 2 Mini dense variant
     model.init_weights(args.seed)
-    # FlashSWE: with loop_num_passes=1, cross-pass message gates/queries (pass 2+ only) are unused; freeze them.
+    # SWE-PreTrain: with loop_num_passes=1, cross-pass message gates/queries (pass 2+ only) are unused; freeze them.
     if model.c["loop_num_passes"] == 1:
         for _n, _p in model.named_parameters():
             if "msg_gate" in _n or _n.endswith("message_queries"):
@@ -393,7 +393,7 @@ def main():
 
     global _ce_chunk_c
     global _adamh_c
-    if args.compile and device.type == "cuda":   # FlashSWE: skip torch.compile during CPU smoke checks
+    if args.compile and device.type == "cuda":   # SWE-PreTrain: skip torch.compile during CPU smoke checks
         M.compile_blocks()
         _ce_chunk_c = torch.compile(_ce_chunk)
         _adamh_c = torch.compile(_adamh)
@@ -408,7 +408,7 @@ def main():
         group_of[p] = "adam"
     works = {"muon": [], "head": [], "adam": []}
 
-    def _all_reduce_avg(t):   # FlashSWE: ReduceOp.AVG on NCCL; exact fallback on single-rank / CPU gloo
+    def _all_reduce_avg(t):   # SWE-PreTrain: ReduceOp.AVG on NCCL; exact fallback on single-rank / CPU gloo
         if world == 1:
             return None
         if device.type == "cuda":
@@ -505,16 +505,16 @@ def main():
         if args.wandb:
             try:
                 import wandb
-                wb = wandb.init(project="flashswe", name=args.wandb, config=vars(args),
-                                mode=os.environ.get("FLASHSWE_WANDB_MODE", "offline"))
+                wb = wandb.init(project="swe_pretrain", name=args.wandb, config=vars(args),
+                                mode=os.environ.get("SWE_PRETRAIN_WANDB_MODE", "offline"))
             except Exception as e:   # logging must never kill a run
                 print("wandb off:", e, flush=True)
         logf = open(os.path.join(args.out, "train_log.jsonl"), "a" if has_resume else "w", buffering=1)
 
     budget = clock.budget_seconds()
     peak_lr, peak_alr = 0.02 * args.lr_mult, 0.008 * args.lr_mult
-    ckpt_interval = float(os.environ.get("FLASHSWE_CKPT_SECONDS", "900"))
-    ckpt_every = int(os.environ.get("FLASHSWE_CKPT_EVERY", "0"))
+    ckpt_interval = float(os.environ.get("SWE_PRETRAIN_CKPT_SECONDS", "900"))
+    ckpt_every = int(os.environ.get("SWE_PRETRAIN_CKPT_EVERY", "0"))
     last_ckpt_m = time.monotonic()
     sig_state = {"stop": False}
 
@@ -572,7 +572,7 @@ def main():
         ld = loss.detach()
         losses.append(ld)
         if rank == 0:
-            _train_curve.append((step, clock.total(), ld))   # FlashSWE: keep on GPU during timed loop; flush after
+            _train_curve.append((step, clock.total(), ld))   # SWE-PreTrain: keep on GPU during timed loop; flush after
         if rank == 0 and (step % args.log_every == 0 or step <= 3):
             ls = torch.stack(losses).float()
             dist_t = clock.total() - last_t
@@ -619,7 +619,7 @@ def main():
         curve_path = os.path.join(args.out, "train_curve.jsonl")
         if os.path.exists(curve_path):
             os.remove(curve_path)
-        for _st, _ts, _ls in _train_curve:   # FlashSWE: write per-step train_curve.jsonl via flashswe_common
+        for _st, _ts, _ls in _train_curve:   # SWE-PreTrain: write per-step train_curve.jsonl via swe_pretrain_common
             NC.log_train_point(args.out, _st, _ls, train_seconds=_ts)
     ev = {}
     split = os.path.join(args.data, args.eval_split)

@@ -2,13 +2,13 @@
 
 Single-component ablation adding the `modded-nanogpt` sparse-input per-head sigmoid attention output gate (`o = o * sigmoid(Linear(h[:, :12], attn_gate))[:, :, None]`, `+576` parameters across 6 layers) to the public `baselines/qwen3_130m` Transformer (`6` layers, `d_model = 512`, `inter = 1,792` SwiGLU, `8/8` MHA, `head_dim = 64`, QK RMSNorm, hybrid pre/post RMSNorm, `rope_theta = 500,000`).
 
-## Run with the Public FlashSWE Harness
+## Run with the Public SWE-PreTrain Harness
 
 ```bash
-FLASHSWE_TRAIN_SECONDS=36000 FLASHSWE_WALL_SECONDS=38000 \
-    python -m flashswe.judge --mode train \
+SWE_PRETRAIN_TRAIN_SECONDS=36000 SWE_PRETRAIN_WALL_SECONDS=38000 \
+    python -m swe_pretrain.judge --mode train \
     --submission baselines/arch/qwen3_plus_attn_gate \
-    --data ./flashswe_data --out ./runs/qwen3_plus_attn_gate
+    --data ./swe_pretrain_data --out ./runs/qwen3_plus_attn_gate
 ```
 
 ## Architecture Ablation Summary (`4,959` Steps, `16 x 32,768` Tokens/Step, `lr_mult = 1.0`)
@@ -26,4 +26,4 @@ See [`PORT.md`](PORT.md) for upstream sources, authorship, scaling choices, and 
 
 ## License
 
-MIT License, Copyright (c) 2026 FlashSWE authors; speedrun component adapted from `modded-nanogpt`, MIT License, Copyright (c) 2024 Keller Jordan (record contributors `@classiclarryd`, `@sisovicm`).
+MIT License, Copyright (c) 2026 SWE-PreTrain authors; speedrun component adapted from `modded-nanogpt`, MIT License, Copyright (c) 2024 Keller Jordan (record contributors `@classiclarryd`, `@sisovicm`).

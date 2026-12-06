@@ -13,9 +13,9 @@ GPT-2 `d12` (12 layers, 12 heads, embedding width 768, learned absolute position
 
 ## Port changes (diff in `PORT.diff`)
 
-1. **Data loader**: `_peek_data_shard` and `_load_data_shard` accept a FlashSWE split directory and memory-map its `tokens.bin` (uint32 Marin token ids) as one shard; `DistributedDataLoader` reads contiguous `B*T+1` slices per rank at offset `rank*B*T` and wraps around across passes via `advance()`. CLI defaults match the logged 124M run; `--data`, `--out`, and `--seed` are added (`42 + args.seed` seeds torch, CUDA, and `GPT.init_rng`).
+1. **Data loader**: `_peek_data_shard` and `_load_data_shard` accept a SWE-PreTrain split directory and memory-map its `tokens.bin` (uint32 Marin token ids) as one shard; `DistributedDataLoader` reads contiguous `B*T+1` slices per rank at offset `rank*B*T` and wraps around across passes via `advance()`. CLI defaults match the logged 124M run; `--data`, `--out`, and `--seed` are added (`42 + args.seed` seeds torch, CUDA, and `GPT.init_rng`).
 2. **Vocabulary**: `vocab_size = 128256` (`NC.VOCAB`, already a multiple of 128) in place of 50,257.
-3. **Training clock**: `flashswe.clock` wraps each training step (`clock.start()` before `zero_grad`, `clock.stop()` after `optimizer.step()`); validation and checkpointing run outside the clock.
+3. **Training clock**: `swe_pretrain.clock` wraps each training step (`clock.start()` before `zero_grad`, `clock.stop()` after `optimizer.step()`); validation and checkpointing run outside the clock.
 4. **Checkpoint saving**: `NC.save_ckpt(args.out, ...)` on rank 0 writes `model.pt` (fp32), `config.json`, and `tokenizer.json`.
 5. **Scoring interface (`model.py`)**: exposes `GPT` with `logits_full()` (row-chunked `NC.chunked_logits` to keep 32K x 128K fp32 logit memory bounded) and `load()` under bf16 autocast on CUDA with `context = 32768`.
 6. **Compatibility fixes**:

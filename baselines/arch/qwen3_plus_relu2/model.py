@@ -55,7 +55,7 @@ def apply_rope(x, cos, sin):
 
 
 def _cpu_varlen_causal_attn(q, k, v, cu_seqlens, enable_gqa):
-    """# FlashSWE: exact f32-accumulated varlen causal attention fallback for CPU checks and CPU scoring."""
+    """# SWE-PreTrain: exact f32-accumulated varlen causal attention fallback for CPU checks and CPU scoring."""
     outs = []
     idx64 = torch.arange(64, device=q.device)
     for i in range(cu_seqlens.numel() - 1):
@@ -89,7 +89,7 @@ class Block(nn.Module):
         self.k_proj = nn.Linear(D, KV * hd, bias=False)
         self.v_proj = nn.Linear(D, KV * hd, bias=False)
         self.o_proj = nn.Linear(H * hd, D, bias=False)
-        # FlashSWE: speedrun #92 ReLU^2 MLP (2 matrices replacing 3-matrix SwiGLU; inter=2688 matches 22,820,096 params)
+        # SWE-PreTrain: speedrun #92 ReLU^2 MLP (2 matrices replacing 3-matrix SwiGLU; inter=2688 matches 22,820,096 params)
         self.c_fc = nn.Linear(D, I, bias=False)
         self.c_proj = nn.Linear(I, D, bias=False)
         self.input_layernorm = nn.Parameter(torch.ones(D))
@@ -125,7 +125,7 @@ def block_pre(x, ln, wq, wk, wv, qn, kn, cos, sin, H: int, KV: int, hd: int, eps
 
 
 def block_post(x, o, wo, ln_pa, ln_pre_mlp, wfc, wproj, ln_pm, eps: float):
-    # FlashSWE: speedrun #92 model.py lines 288-292: post = F.relu(pre.float()).square().to(bf16); m = F.linear(post, wproj)
+    # SWE-PreTrain: speedrun #92 model.py lines 288-292: post = F.relu(pre.float()).square().to(bf16); m = F.linear(post, wproj)
     N = x.shape[0]
     a = F.linear(o.reshape(N, -1), wo.to(torch.bfloat16))
     x = x + rms_norm(a, ln_pa, eps)
@@ -211,7 +211,7 @@ def doc_boundaries(ids_2d):
 
 
 class _M:
-    """FlashSWE scoring model wrapper."""
+    """SWE-PreTrain scoring model wrapper."""
 
     def __init__(self, model, tok, device, context):
         self.model, self.tok, self.device = model, tok, device

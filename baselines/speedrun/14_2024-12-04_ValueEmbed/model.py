@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #14 port (2024-12-04_ValueEmbed).
+"""SWE-PreTrain scoring interface for the speedrun #14 port (2024-12-04_ValueEmbed).
 The model classes are copied from orig_train.py (records/track_1_short/2024-12-04_ValueEmbed/train_gpt2.py);
 the only change in the copy is replacing flex_attention(..., block_mask) with
 F.scaled_dot_product_attention(..., attn_mask=<dense bool mask>) built from the same document-causal rule
@@ -9,9 +9,9 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
-CONTEXT = 32768  # FlashSWE 32K lock
+CONTEXT = 32768  # SWE-PreTrain 32K lock
 
 
 def norm(x):
@@ -40,7 +40,7 @@ class Rotary(torch.nn.Module):
         seq_len = x.shape[1]
         if seq_len != self.seq_len_cached:
             t = torch.arange(seq_len, device=x.device, dtype=torch.float32)
-            freqs = torch.outer(t, self.inv_freq.float())  # FlashSWE: match torch.compile Triton fp32 outer before cos/sin
+            freqs = torch.outer(t, self.inv_freq.float())  # SWE-PreTrain: match torch.compile Triton fp32 outer before cos/sin
             self.seq_len_cached = seq_len
             self.cos_cached = freqs.cos().bfloat16()
             self.sin_cached = freqs.sin().bfloat16()

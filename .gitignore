@@ -1,5 +1,5 @@
 # Built datasets and scratch workspaces
-flashswe_data/
+swe_pretrain_data/
 raw_data/
 work/
 runs/

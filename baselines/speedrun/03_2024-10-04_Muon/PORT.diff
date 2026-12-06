@@ -4,8 +4,8 @@
  
  with open(sys.argv[0]) as f:
      code = f.read()
-+from flashswe import clock  # FlashSWE port change (3): the judge's training clock
-+import flashswe_common as NC  # FlashSWE port changes (1), (4): FlashSWE data files, checkpoint saving
++from swe_pretrain import clock  # SWE-PreTrain port change (3): the judge's training clock
++import swe_pretrain_common as NC  # SWE-PreTrain port changes (1), (4): SWE-PreTrain data files, checkpoint saving
  
  # -----------------------------------------------------------------------------
  # OrthgonalNesterov optimizer
@@ -13,7 +13,7 @@
  # Our own simple Distributed Data Loader
  
  def _peek_data_shard(filename):
-+    # FlashSWE port change (1): a FlashSWE split dir (tokens.bin, uint32 Marin ids, no header) is one shard
++    # SWE-PreTrain port change (1): a SWE-PreTrain split dir (tokens.bin, uint32 Marin ids, no header) is one shard
 +    if os.path.isdir(filename):
 +        return len(NC.load_tokens(os.path.dirname(filename), os.path.basename(filename)))
      # only reads the header, returns header data
@@ -23,7 +23,7 @@
      return ntok # for now just return the number of tokens
  
  def _load_data_shard(filename):
-+    if os.path.isdir(filename):  # FlashSWE port change (1): memory-mapped tokens.bin of the split
++    if os.path.isdir(filename):  # SWE-PreTrain port change (1): memory-mapped tokens.bin of the split
 +        return NC.load_tokens(os.path.dirname(filename), os.path.basename(filename))
      with open(filename, "rb") as f:
          # first read the header, which is 256 int32 integers (4 bytes each)
@@ -52,20 +52,20 @@
      # file system input / output
 -    parser.add_argument("--input_bin", type=str, help="input .bin to train on")
 -    parser.add_argument("--input_val_bin", type=str, help="input .bin to eval validation loss on")
-+    # FlashSWE port change (1): the judge passes --data/--out/--seed; every other default below is the record's run.sh
-+    parser.add_argument("--data", type=str, required=True, help="FlashSWE data dir with train/ dev/ tokenizer/")
-+    parser.add_argument("--out", type=str, required=True, help="FlashSWE run dir: the final weights go here")
++    # SWE-PreTrain port change (1): the judge passes --data/--out/--seed; every other default below is the record's run.sh
++    parser.add_argument("--data", type=str, required=True, help="SWE-PreTrain data dir with train/ dev/ tokenizer/")
++    parser.add_argument("--out", type=str, required=True, help="SWE-PreTrain run dir: the final weights go here")
 +    parser.add_argument("--seed", type=int, default=0, help="accepted for the judge; unused (the record is unseeded)")
 +    parser.add_argument("--input_bin", type=str, default=None, help="input .bin to train on")
 +    parser.add_argument("--input_val_bin", type=str, default=None, help="input .bin to eval validation loss on")
      parser.add_argument("--model", type=str, default="d12", help="d12|d24|d36|d48")
      # token layout for each step of the optimization
 -    parser.add_argument("--batch_size", type=int, default=4, help="batch size, in units of #batch dimensions")
-+    parser.add_argument("--batch_size", type=int, default=2,  # FlashSWE 32K lock: 2 x 32768 per GPU = run.sh's 64 x 1024 (was 64)
++    parser.add_argument("--batch_size", type=int, default=2,  # SWE-PreTrain 32K lock: 2 x 32768 per GPU = run.sh's 64 x 1024 (was 64)
 +                         help="batch size, in units of #batch dimensions")
      parser.add_argument("--accumulation", type=int, default=1)
 -    parser.add_argument("--sequence_length", type=int, default=64, help="sequence length")
-+    parser.add_argument("--sequence_length", type=int, default=32768,  # FlashSWE 32K lock (was 1024 in run.sh)
++    parser.add_argument("--sequence_length", type=int, default=32768,  # SWE-PreTrain 32K lock (was 1024 in run.sh)
 +                         help="sequence length")
      # workload (number of steps)
 -    parser.add_argument("--num_iterations", type=int, default=10, help="number of iterations to run")
@@ -96,7 +96,7 @@
      torch.cuda.set_device(device)
      print(f"using device: {device}")
      master_process = (ddp_rank == 0) # this process will do logging, checkpointing etc.
-+    clock.init(args.out)  # FlashSWE: after init_process_group, so the clock header records the world size
++    clock.init(args.out)  # SWE-PreTrain: after init_process_group, so the clock header records the world size
  
      # load tokens
      train_loader = DistributedDataLoader(args.input_bin, B, T, ddp_rank, ddp_world_size)
@@ -105,7 +105,7 @@
  
      # init the model from scratch
 -    num_vocab = 50257
-+    num_vocab = NC.VOCAB  # FlashSWE port change (2): Marin vocab 128256 (in place of 50257)
++    num_vocab = NC.VOCAB  # SWE-PreTrain port change (2): Marin vocab 128256 (in place of 50257)
      model_config = {
          "d12": GPTConfig(vocab_size=num_vocab, n_layer=12, n_head=12, n_embd=768),
          "d24": GPTConfig(vocab_size=num_vocab, n_layer=24, n_head=16, n_embd=1024),
@@ -123,7 +123,7 @@
          if master_process and (last_step or (args.save_every > 0 and step % args.save_every == 0)):
 -            log = dict(step=step, args=args.__dict__, code=code, model=raw_model.state_dict(), optimizer=optimizer.state_dict())
 -            torch.save(log, 'logs/%s/state_step%06d.pt' % (run_id, step))
-+            # FlashSWE port change (4): save the final weights to --out (in place of logs/<run_id>/state_step*.pt)
++            # SWE-PreTrain port change (4): save the final weights to --out (in place of logs/<run_id>/state_step*.pt)
 +            c = model_config
 +            NC.save_ckpt(args.out, NC.strip_prefix(raw_model.state_dict()),
 +                         dict(gpt_config=dict(vocab_size=c.vocab_size, n_layer=c.n_layer,
@@ -160,10 +160,10 @@
          if master_process:
              with open(logfile, "a") as f:
                  f.write("s:%d trl:%f\n" % (step, train_loss.item()))
-+        if not go:  # FlashSWE clock budget spent
++        if not go:  # SWE-PreTrain clock budget spent
 +            args.num_iterations = step + 1  # run last_step validation and save on next iteration
 +
-+    if master_process and _train_curve:  # FlashSWE training-loss log (9): write <out>/train_curve.jsonl after clocked loop
++    if master_process and _train_curve:  # SWE-PreTrain training-loss log (9): write <out>/train_curve.jsonl after clocked loop
 +        _curve_path = os.path.join(args.out, "train_curve.jsonl")
 +        if os.path.exists(_curve_path):
 +            os.remove(_curve_path)

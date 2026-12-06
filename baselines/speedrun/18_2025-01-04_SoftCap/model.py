@@ -1,4 +1,4 @@
-"""FlashSWE scoring interface for the speedrun #18 port (2025-01-04_SoftCap).
+"""SWE-PreTrain scoring interface for the speedrun #18 port (2025-01-04_SoftCap).
 The model classes are copied from orig_train.py (logged in
 records/track_1_short/2025-01-04_SoftCap/31d6c427-f1f7-4d8a-91be-a67b5dcd13fd.txt);
 scoring replaces flex_attention(..., block_mask) with
@@ -8,9 +8,9 @@ import torch
 from torch import Tensor, nn
 import torch.nn.functional as F
 
-import flashswe_common as NC
+import swe_pretrain_common as NC
 
-CONTEXT = 32768  # FlashSWE 32K lock
+CONTEXT = 32768  # SWE-PreTrain 32K lock
 
 
 def norm(x: Tensor):
