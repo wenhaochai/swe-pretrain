@@ -62,6 +62,10 @@ python data/download_dev.py --kernels-only
 python -c "from kernels import install_kernel; install_kernel('kernels-community/flash-attn3', version=1, backend='cuda')"
 ```
 
+### Full 21-Source Training Mix (`1.76M` Sessions, `64.7B` Tokens)
+
+In addition to the single-source Flash `train` split (`48,035` trajectories, `2.07B` tokens), [`data/`](data/) includes reproducible scripts (`data/mix_sources.json`, `data/download_mix.py`, `data/convert.py`, `data/build_splits_fast.py`, `data/build_extra.py`, and `data/build_mix.py`) that build the `final` split (`train`, `dev`, `heldout`) and assemble the full **21-source training mix** (`1,756,559` sessions, `255.0 GB` UTF-8 text, `64.65B` tokens under the default BPE tokenizer), decontaminated against `dev/dev`, `final/dev`, and `final/heldout`. See [`data/README.md`](data/README.md) for the source table, decontamination rules, licenses, and build commands.
+
 ---
 
 ## Running the Judge Locally
