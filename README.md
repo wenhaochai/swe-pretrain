@@ -137,6 +137,42 @@ Each staged port passed automated audit gates G1-G6 (matching audited SHA-256, c
 
 ---
 
+## Released Model Ladders
+
+Eight pretrained 32,768-context checkpoints trained from scratch for one epoch of the SWE-PreTrain training mix are supported directly by `swe_pretrain.models` (sizes denote non-embedding parameters):
+
+| Model | Non-embedding | Total | Architecture | Vocab | Dev AgenticBPB |
+|---|---:|---:|---|---:|---:|
+| `wchai/swe-pretrain-baseline-22.8m` | 22.8M | 154.2M | Dense Qwen3 Transformer | 128,256 | `0.17298` |
+| `wchai/swe-pretrain-baseline-103m` | 102.7M | 299.7M | Dense Qwen3 Transformer | 128,256 | `0.12733` |
+| `wchai/swe-pretrain-baseline-340m` | 339.8M | 602.5M | Dense Qwen3 Transformer | 128,256 | `0.10264` |
+| `wchai/swe-pretrain-baseline-906m` | 906.1M | 1,431.4M | Dense Qwen3 Transformer | 128,256 | `0.09321` |
+| `wchai/swe-pretrain-swarm-recipe-22.8m` | 22.8M | 56.3M | Single-pass Inkling 2 Mini | 32,768 | `0.13159` |
+| `wchai/swe-pretrain-swarm-recipe-103m` | 102.6M | 152.9M | Single-pass Inkling 2 Mini | 32,768 | `0.10609` |
+| `wchai/swe-pretrain-swarm-recipe-341m` | 341.1M | 408.2M | Single-pass Inkling 2 Mini | 32,768 | `0.08638` |
+| `wchai/swe-pretrain-swarm-recipe-905m` | 905.4M | 1,039.6M | Single-pass Inkling 2 Mini | 32,768 | `0.07955` |
+
+Load a local checkpoint folder (or Hugging Face repository ID) and run inference or scoring:
+
+```python
+from swe_pretrain.models import load
+
+M = load("wchai/swe-pretrain-swarm-recipe-905m", device="cuda")
+reply = M.generate(prompt, max_new_tokens=256, temperature=0.0)
+```
+
+```bash
+python -m swe_pretrain.models score \
+    --ckpt /path/to/checkpoint \
+    --sessions ./swe_pretrain_data/dev/sessions.jsonl.gz \
+    --out ./dev_score.json \
+    --gpus 8
+```
+
+Both model modules (`swe_pretrain/models/baseline.py` and `swe_pretrain/models/swarm_recipe.py`) run in plain PyTorch on CPU or GPU and automatically enable Hopper FlashAttention-3 / Triton forward kernels when available (`SWE_PRETRAIN_NO_FAST_KERNELS=1` forces plain PyTorch).
+
+---
+
 ## License and Attribution
 
 Code in this repository is licensed under the [MIT License](LICENSE), with upstream baseline adaptations credited under their respective MIT and Apache-2.0 licenses (`modded-nanogpt` (c) 2024 Keller Jordan, `slowrun` (c) 2025 Q Labs, `nanochat` (c) 2025 Andrej Karpathy, `llm.c` (c) 2024 Andrej Karpathy, `NextTransformer` (c) 2026 NextTransformer contributors, and `thinkingmachines/Inkling-2-Mini` / Hugging Face `transformers` `inkling2_loop` under [Apache-2.0](LICENSES/Apache-2.0.txt)). Public trajectory data is derived from `nvidia/Open-SWE-Traces` v1.1 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [`DATA_LICENSE.md`](DATA_LICENSE.md) and [`LICENSES/`](LICENSES/) for full attribution notices and repository license tables.
