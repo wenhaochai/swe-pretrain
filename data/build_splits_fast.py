@@ -2,19 +2,21 @@
 """Fast parallel drop-in replacement for data/build_splits.py.
 
 Produces byte-identical outputs after decompression (and byte-identical tokens.bin / offsets.npy)
-in the exact same record order as build_splits.py:
-  - Pass 1 scans flash.jsonl.gz using block-level zlib decompression
+in the exact same record order as build_splits.py for both `--preset dev` and `--preset final`:
+  - Pass 1 scans flash.jsonl.gz and/or pro.jsonl.gz in parallel using block-level zlib decompression
     and bounded regex extraction of (repo_key, resolved) with a safe JSON decoder fallback.
   - Pass 2 streams ordered chunks of raw JSONL lines through a bounded worker pool; workers perform
-    JSON parsing, malformed() filtering, split assignment, chat rendering, tokenization, and
+    JSON parsing, malformed() filtering, split assignment, chat rendering, optional tokenization, and
     per-chunk RFC 1952 gzip member compression (level 1).
   - The main process resolves the order-dependent eval deduplication rule
-    ("one trajectory per (model, instance_id) in dev"), writes concatenated gzip members
+    ("one trajectory per (model, instance_id) in heldout/dev"), writes concatenated gzip members
     and token buffers in exact order, and computes cumulative int64 token offsets.
 
 Usage:
   python data/build_splits_fast.py --work-dir ./work --tokenizer ./swe_pretrain_data/tokenizer/tokenizer.json \
       --out ./swe_pretrain_data --workers 16
+  python data/build_splits_fast.py --preset final --work-dir ./work \
+      --tokenizer ./swe_pretrain_data/tokenizer/tokenizer.json --out ./final_data --workers 16
 """
 import argparse
 from collections import deque
@@ -24,6 +26,7 @@ import os
 from pathlib import Path
 import random
 import re
+import sys
 import zlib
 
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
@@ -32,12 +35,21 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import numpy as np
 
-BOS, EOS = 128000, 128001
-META = ("id", "model", "dataset", "task_source", "instance_id", "repo", "repo_key", "language", "category", "license",
-        "resolved", "finish_reason")
-CONTROL = ("<|begin_of_text|>", "<|end_of_text|>", "<|start_header_id|>", "<|end_header_id|>", "<|eot_id|>",
-           "<tool_call>", "</tool_call>", "<tool_response>", "</tool_response>")
-DSML_MARKER = "\uff5cDSML\uff5c"
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from build_splits import (  # noqa: E402
+    BOS,
+    CONTROL,
+    DSML_MARKER,
+    EOS,
+    META,
+    input_paths_for_model,
+    malformed,
+    render,
+    resolve_split_args,
+)
+
 CHUNK_BYTES = 2 * 1024 * 1024
 CHUNK_MAX_LINES = 64
 
@@ -81,6 +93,8 @@ def iter_gz_lines(path, limit=None, block_size=4 * 1024 * 1024):
                 parts = (rem + out).split(b"\n")
                 rem = parts.pop()
                 for ln in parts:
+                    if not ln:
+                        continue
                     yield ln
                     count += 1
                     if limit is not None and count >= limit:
@@ -98,76 +112,43 @@ def iter_gz_lines(path, limit=None, block_size=4 * 1024 * 1024):
             yield rem
 
 
-def _flash_path(work_dir):
-    p = Path(work_dir) / "flash.jsonl.gz"
-    if not p.is_file():
-        raise FileNotFoundError(f"Missing input file: {p}")
-    return p
-
-
-def _pass1_scan_file(path, limit=None):
+def _pass1_scan_file(args):
+    path, limit, resolved_only = args
     repos = set()
     for ln in iter_gz_lines(path, limit=limit):
-        m1 = _RE_RESOLVED.match(ln, 0, 2048)
-        if m1 is not None:
-            val = m1.group(1)
-            if val != b"1" and val != b"true":
-                continue
+        if resolved_only:
+            m1 = _RE_RESOLVED.match(ln, 0, 2048)
+            if m1 is not None:
+                val = m1.group(1)
+                if val != b"1" and val != b"true":
+                    continue
+                m2 = _RE_REPO_KEY.search(ln, max(0, len(ln) - 512))
+                if m2 is not None:
+                    repos.add(m2.group(1).decode("utf-8"))
+                    continue
+            if _orjson is not None:
+                r = _orjson.loads(ln)
+                if r["resolved"] == 1:
+                    repos.add(r["repo_key"])
+            elif _PASS1_DECODER is not None:
+                r = _PASS1_DECODER.decode(ln)
+                if r.resolved == 1:
+                    repos.add(r.repo_key)
+            else:
+                r = json.loads(ln)
+                if r["resolved"] == 1:
+                    repos.add(r["repo_key"])
+        else:
             m2 = _RE_REPO_KEY.search(ln, max(0, len(ln) - 512))
             if m2 is not None:
                 repos.add(m2.group(1).decode("utf-8"))
-                continue
-        if _orjson is not None:
-            r = _orjson.loads(ln)
-            if r["resolved"] == 1:
-                repos.add(r["repo_key"])
-        elif _PASS1_DECODER is not None:
-            r = _PASS1_DECODER.decode(ln)
-            if r.resolved == 1:
-                repos.add(r.repo_key)
-        else:
-            r = json.loads(ln)
-            if r["resolved"] == 1:
-                repos.add(r["repo_key"])
+            elif _orjson is not None:
+                repos.add(_orjson.loads(ln)["repo_key"])
+            elif _PASS1_DECODER is not None:
+                repos.add(_PASS1_DECODER.decode(ln).repo_key)
+            else:
+                repos.add(json.loads(ln)["repo_key"])
     return repos
-
-
-def render(r):
-    out = ["<|begin_of_text|>"]
-    if r.get("system"):
-        out.append(f"<|start_header_id|>system<|end_header_id|>\n{r['system'].strip()}<|eot_id|>")
-    for m in r["messages"]:
-        if m["role"] == "assistant":
-            body = []
-            if m.get("thinking"):
-                body.append(f"<think>\n{m['thinking'].strip()}\n</think>")
-            if m.get("content"):
-                body.append(m["content"].strip())
-            for c in m.get("tool_calls") or []:
-                try:
-                    args = json.loads(c["arguments"])
-                except Exception:
-                    args = c["arguments"]
-                body.append("<tool_call>\n" + json.dumps({"name": c["name"], "arguments": args}, ensure_ascii=False) + "\n</tool_call>")
-            out.append("<|start_header_id|>assistant<|end_header_id|>\n" + "\n".join(body) + "<|eot_id|>")
-        elif m["role"] == "tool":
-            out.append(f"<|start_header_id|>tool<|end_header_id|>\n<tool_response>{m['content'] or ''}</tool_response><|eot_id|>")
-        else:
-            out.append(f"<|start_header_id|>{m['role']}<|end_header_id|>\n{(m['content'] or '').strip()}<|eot_id|>")
-    return "".join(out)
-
-
-def malformed(r):
-    for m in r["messages"]:
-        texts = [m.get("content") or "", m.get("thinking") or ""] + [c.get("arguments") or "" for c in m.get("tool_calls") or []]
-        for t in texts:
-            if DSML_MARKER in t:
-                return "dsml"
-            if any(c in t for c in CONTROL):
-                return "control"
-            if m["role"] == "assistant" and ("<think>" in t or "</think>" in t):
-                return "think"
-    return None
 
 
 def _gzip1(data: bytes) -> bytes:
@@ -184,12 +165,14 @@ def _empty_gzip1() -> bytes:
 
 _TOK = None
 _SPLIT_OF = None
+_DO_TOK = True
 
 
-def _init_worker(split_of, tok_path):
-    global _TOK, _SPLIT_OF
+def _init_worker(split_of, tok_path, do_tok):
+    global _TOK, _SPLIT_OF, _DO_TOK
     _SPLIT_OF = split_of
-    if _TOK is None:
+    _DO_TOK = bool(do_tok)
+    if _DO_TOK and _TOK is None:
         from tokenizers import Tokenizer
         _TOK = Tokenizer.from_file(str(tok_path))
 
@@ -203,7 +186,7 @@ def _encode(text):
 
 def _process_chunk(lines):
     dropped = {}
-    dropped_failures = 0
+    dropped_failures = {"dev": 0, "heldout": 0}
 
     tr_sessions = 0
     tr_bytes = 0
@@ -215,7 +198,7 @@ def _process_chunk(lines):
     tr_tok_parts = []
     tr_tok_lens = []
 
-    dev_candidates = []
+    eval_candidates = []
 
     for raw in lines:
         r = json.loads(raw)
@@ -226,17 +209,23 @@ def _process_chunk(lines):
             continue
         repo_key = r["repo_key"]
         sp = _SPLIT_OF.get(repo_key, "train")
-        if sp == "dev":
+        if sp != "train":
             if r["resolved"] != 1:
-                dropped_failures += 1
+                dropped_failures[sp] += 1
                 continue
             text = render(r)
             text_nbytes = len(text.encode("utf-8"))
-            r["split"] = "dev"
+            r["split"] = sp
             trace_gz = _gzip1((json.dumps(r, ensure_ascii=False) + "\n").encode("utf-8"))
             sess_gz = _gzip1((json.dumps({**{k: r.get(k) for k in META}, "text": text}, ensure_ascii=False) + "\n").encode("utf-8"))
-            arr = _encode(text)
-            dev_candidates.append((r["model"], r["instance_id"], repo_key, text_nbytes, trace_gz, sess_gz, arr.tobytes(), int(len(arr))))
+            if sp == "dev" and _DO_TOK:
+                arr = _encode(text)
+                tok_bytes = arr.tobytes()
+                tok_len = int(len(arr))
+            else:
+                tok_bytes = None
+                tok_len = 0
+            eval_candidates.append((sp, r["model"], r["instance_id"], repo_key, text_nbytes, trace_gz, sess_gz, tok_bytes, tok_len))
         else:
             text = render(r)
             tr_sessions += 1
@@ -248,9 +237,10 @@ def _process_chunk(lines):
             r["split"] = "train"
             tr_trace_parts.append((json.dumps(r, ensure_ascii=False) + "\n").encode("utf-8"))
             tr_sess_parts.append((json.dumps({**{k: r.get(k) for k in META}, "text": text}, ensure_ascii=False) + "\n").encode("utf-8"))
-            arr = _encode(text)
-            tr_tok_parts.append(arr.tobytes())
-            tr_tok_lens.append(int(len(arr)))
+            if _DO_TOK:
+                arr = _encode(text)
+                tr_tok_parts.append(arr.tobytes())
+                tr_tok_lens.append(int(len(arr)))
 
     tr_trace_gz = _gzip1(b"".join(tr_trace_parts)) if tr_trace_parts else b""
     tr_sess_gz = _gzip1(b"".join(tr_sess_parts)) if tr_sess_parts else b""
@@ -260,68 +250,92 @@ def _process_chunk(lines):
         dropped,
         dropped_failures,
         (tr_sessions, tr_bytes, tr_repos, tr_resolved, tr_by_model, tr_trace_gz, tr_sess_gz, tr_tok_bytes, tr_tok_lens),
-        dev_candidates,
+        eval_candidates,
     )
 
 
-def _iter_line_chunks(path, limit=None, chunk_bytes=CHUNK_BYTES, chunk_max_lines=CHUNK_MAX_LINES):
+def _iter_line_chunks(paths, limit=None, chunk_bytes=CHUNK_BYTES, chunk_max_lines=CHUNK_MAX_LINES):
     buf = []
     nbytes = 0
-    for ln in iter_gz_lines(path, limit=limit):
-        buf.append(ln)
-        nbytes += len(ln)
-        if nbytes >= chunk_bytes or len(buf) >= chunk_max_lines:
-            yield buf
-            buf = []
-            nbytes = 0
+    for path in paths:
+        for ln in iter_gz_lines(path, limit=limit):
+            buf.append(ln)
+            nbytes += len(ln)
+            if nbytes >= chunk_bytes or len(buf) >= chunk_max_lines:
+                yield buf
+                buf = []
+                nbytes = 0
     if buf:
         yield buf
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--work-dir", required=True, help="Directory holding normalized flash.jsonl.gz from convert.py")
-    ap.add_argument("--tokenizer", required=True, help="Path to tokenizer.json")
+    ap.add_argument("--preset", choices=["dev", "final"], default=None, help="Split configuration preset (dev or final)")
+    ap.add_argument("--work-dir", required=True, help="Directory holding normalized flash.jsonl.gz / pro.jsonl.gz")
+    ap.add_argument("--tokenizer", default=None, help="Path to tokenizer.json (required unless --no-tokenize is set)")
     ap.add_argument("--out", required=True, help="Destination dataset directory")
     ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--dev-frac", type=float, default=0.03)
+    ap.add_argument("--heldout-frac", type=float, default=None)
+    ap.add_argument("--dev-frac", type=float, default=None)
+    ap.add_argument("--only", default=None, help="Keep records of one model (flash, pro, or both)")
+    ap.add_argument("--exclude-eval-from", default=None, help="Exclude repos appearing in this model from eval splits")
+    ap.add_argument("--tokenize", default=True, action=argparse.BooleanOptionalAction, help="Write tokens.bin and offsets.npy")
     ap.add_argument("--limit", type=int, default=None)
     a = ap.parse_args()
+    if a.tokenize and not a.tokenizer:
+        ap.error("--tokenizer is required unless --no-tokenize is passed")
 
     n_workers = max(1, a.workers)
-    in_path = _flash_path(a.work_dir)
-    keys = sorted(_pass1_scan_file(in_path, limit=a.limit))
+    only, excl, hfrac, dfrac, splits = resolve_split_args(a)
+    in_paths = input_paths_for_model(a.work_dir, only)
+    excl_paths = input_paths_for_model(a.work_dir, excl) if excl else []
+
+    p1_tasks = [(p, a.limit, True) for p in in_paths] + [(p, a.limit, False) for p in excl_paths]
+    if p1_tasks:
+        with Pool(min(len(p1_tasks), n_workers)) as p1:
+            p1_res = p1.map(_pass1_scan_file, p1_tasks)
+        keys = set().union(*p1_res[:len(in_paths)])
+        if excl_paths:
+            keys -= set().union(*p1_res[len(in_paths):])
+    else:
+        keys = set()
+    keys = sorted(keys)
     random.Random(0).shuffle(keys)
-    nd = round(len(keys) * a.dev_frac)
-    split_of = {k: "dev" for k in keys[:nd]}
+    nh, nd = round(len(keys) * hfrac), round(len(keys) * dfrac)
+    split_of = {k: "heldout" for k in keys[:nh]} | {k: "dev" for k in keys[nh:nh + nd]}
 
     out = Path(a.out)
     files, stats = {}, {}
-    for sp in ("train", "dev"):
+    for sp in splits:
         (out / sp).mkdir(parents=True, exist_ok=True)
+        want_tok = a.tokenize and sp != "heldout"
         files[sp] = (
             open(out / sp / "traces.jsonl.gz", "wb"),
             open(out / sp / "sessions.jsonl.gz", "wb"),
-            open(out / sp / "tokens.bin", "wb"),
+            open(out / sp / "tokens.bin", "wb") if want_tok else None,
         )
         stats[sp] = {"sessions": 0, "tokens": 0, "bytes": 0, "repos": set(), "by_model": {}, "resolved": 0, "dropped_failures": 0}
 
-    tok_lens = {"train": [], "dev": []}
+    tok_lens = {sp: [] for sp in splits if sp != "heldout"}
     dropped = {}
     taken = set()
 
     def consume(res):
-        c_dropped, c_dfail, tr_pack, dev_cands = res
+        c_dropped, c_dfail, tr_pack, eval_cands = res
         for k, v in c_dropped.items():
             dropped[k] = dropped.get(k, 0) + v
-        stats["dev"]["dropped_failures"] += c_dfail
+        stats["dev"]["dropped_failures"] += c_dfail["dev"]
+        if "heldout" in stats:
+            stats["heldout"]["dropped_failures"] += c_dfail["heldout"]
 
         tr_sessions, tr_bytes, tr_repos, tr_resolved, tr_by_model, tr_trace_gz, tr_sess_gz, tr_tok_bytes, tr_lens = tr_pack
         if tr_sessions:
             f_tr, f_ss, f_tb = files["train"]
             f_tr.write(tr_trace_gz)
             f_ss.write(tr_sess_gz)
-            f_tb.write(tr_tok_bytes)
+            if f_tb is not None:
+                f_tb.write(tr_tok_bytes)
             s = stats["train"]
             s["sessions"] += tr_sessions
             s["bytes"] += tr_bytes
@@ -329,32 +343,34 @@ def main():
             s["resolved"] += tr_resolved
             for m, cnt in tr_by_model.items():
                 s["by_model"][m] = s["by_model"].get(m, 0) + cnt
-            s["tokens"] += len(tr_tok_bytes) // 4
-            tok_lens["train"].extend(tr_lens)
+            if f_tb is not None:
+                s["tokens"] += len(tr_tok_bytes) // 4
+                tok_lens["train"].extend(tr_lens)
 
-        for model, instance_id, repo_key, text_nbytes, trace_gz, sess_gz, tok_bytes, tlen in dev_cands:
+        for sp, model, instance_id, repo_key, text_nbytes, trace_gz, sess_gz, tok_bytes, tlen in eval_cands:
             dedup_key = (model, instance_id)
             if dedup_key in taken:
-                stats["dev"]["dropped_repeats"] = stats["dev"].get("dropped_repeats", 0) + 1
+                stats[sp]["dropped_repeats"] = stats[sp].get("dropped_repeats", 0) + 1
                 continue
             taken.add(dedup_key)
-            f_tr, f_ss, f_tb = files["dev"]
+            f_tr, f_ss, f_tb = files[sp]
             f_tr.write(trace_gz)
             f_ss.write(sess_gz)
-            s = stats["dev"]
+            s = stats[sp]
             s["sessions"] += 1
             s["bytes"] += text_nbytes
             s["repos"].add(repo_key)
             s["resolved"] += 1
             s["by_model"][model] = s["by_model"].get(model, 0) + 1
-            f_tb.write(tok_bytes)
-            s["tokens"] += tlen
-            tok_lens["dev"].append(tlen)
+            if f_tb is not None:
+                f_tb.write(tok_bytes)
+                s["tokens"] += tlen
+                tok_lens[sp].append(tlen)
 
     max_inflight = max(6, n_workers * 3)
     pending = deque()
-    with Pool(n_workers, initializer=_init_worker, initargs=(split_of, a.tokenizer)) as pool:
-        for raw_chunk in _iter_line_chunks(in_path, limit=a.limit):
+    with Pool(n_workers, initializer=_init_worker, initargs=(split_of, a.tokenizer, a.tokenize)) as pool:
+        for raw_chunk in _iter_line_chunks(in_paths, limit=a.limit):
             while len(pending) >= max_inflight:
                 consume(pending.popleft().get())
             pending.append(pool.apply_async(_process_chunk, (raw_chunk,)))
@@ -362,6 +378,11 @@ def main():
             consume(pending.popleft().get())
 
     empty_gz = _empty_gzip1()
+    rule = (
+        f"repo_key Random(0) shuffle; heldout {hfrac}, dev {dfrac} of eligible repos; heldout/dev successful only"
+        if "heldout" in splits
+        else f"repo_key Random(0) shuffle; dev {dfrac} of eligible repos; dev successful only"
+    )
     for sp, (f_tr, f_ss, f_tb) in files.items():
         if f_tr.tell() == 0:
             f_tr.write(empty_gz)
@@ -369,26 +390,26 @@ def main():
             f_ss.write(empty_gz)
         f_tr.close()
         f_ss.close()
-        f_tb.close()
-        lens = np.asarray(tok_lens[sp], dtype=np.int64)
-        off_arr = np.empty((len(lens), 2), dtype=np.int64)
-        if len(lens):
-            ends = np.cumsum(lens, dtype=np.int64)
-            off_arr[:, 0] = ends - lens
-            off_arr[:, 1] = ends
-        np.save(out / sp / "offsets.npy", off_arr)
+        if f_tb is not None:
+            f_tb.close()
+            lens = np.asarray(tok_lens[sp], dtype=np.int64)
+            off_arr = np.empty((len(lens), 2), dtype=np.int64)
+            if len(lens):
+                ends = np.cumsum(lens, dtype=np.int64)
+                off_arr[:, 0] = ends - lens
+                off_arr[:, 1] = ends
+            np.save(out / sp / "offsets.npy", off_arr)
         s = stats[sp]
         s["repos"] = len(s["repos"])
+        if sp == "heldout" or not a.tokenize:
+            s["tokens"] = None
+        payload = {"split": sp, **s}
+        if "heldout" in splits or excl is not None:
+            payload["only"] = only
+            payload["exclude_eval_from"] = excl
+        payload["rule"] = rule
         with open(out / sp / "stats.json", "w", encoding="utf-8") as sf:
-            json.dump(
-                {
-                    "split": sp,
-                    **s,
-                    "rule": f"repo_key Random(0) shuffle; dev {a.dev_frac} of eligible repos; dev successful only",
-                },
-                sf,
-                indent=1,
-            )
+            json.dump(payload, sf, indent=1)
         print(sp, json.dumps(s))
     print("dropped malformed trajectories", dropped)
     with open(out / "dropped.json", "w", encoding="utf-8") as df:
