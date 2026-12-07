@@ -143,16 +143,28 @@ Eight pretrained 32,768-context checkpoints trained from scratch for one epoch o
 
 | Model | Non-embedding | Total | Architecture | Vocab | Dev AgenticBPB |
 |---|---:|---:|---|---:|---:|
-| `wchai/swe-pretrain-baseline-22.8m` | 22.8M | 154.2M | Dense Qwen3 Transformer | 128,256 | `0.17298` |
-| `wchai/swe-pretrain-baseline-103m` | 102.7M | 299.7M | Dense Qwen3 Transformer | 128,256 | `0.12733` |
-| `wchai/swe-pretrain-baseline-340m` | 339.8M | 602.5M | Dense Qwen3 Transformer | 128,256 | `0.10264` |
-| `wchai/swe-pretrain-baseline-906m` | 906.1M | 1,431.4M | Dense Qwen3 Transformer | 128,256 | `0.09321` |
-| `wchai/swe-pretrain-swarm-recipe-22.8m` | 22.8M | 56.3M | Single-pass Inkling 2 Mini | 32,768 | `0.13159` |
-| `wchai/swe-pretrain-swarm-recipe-103m` | 102.6M | 152.9M | Single-pass Inkling 2 Mini | 32,768 | `0.10609` |
-| `wchai/swe-pretrain-swarm-recipe-341m` | 341.1M | 408.2M | Single-pass Inkling 2 Mini | 32,768 | `0.08638` |
-| `wchai/swe-pretrain-swarm-recipe-905m` | 905.4M | 1,039.6M | Single-pass Inkling 2 Mini | 32,768 | `0.07955` |
+| [`wchai/swe-pretrain-baseline-22.8m`](https://huggingface.co/wchai/swe-pretrain-baseline-22.8m) | 22.8M | 154.2M | Dense Qwen3 Transformer | 128,256 | `0.17298` |
+| [`wchai/swe-pretrain-baseline-103m`](https://huggingface.co/wchai/swe-pretrain-baseline-103m) | 102.7M | 299.7M | Dense Qwen3 Transformer | 128,256 | `0.12733` |
+| [`wchai/swe-pretrain-baseline-340m`](https://huggingface.co/wchai/swe-pretrain-baseline-340m) | 339.8M | 602.5M | Dense Qwen3 Transformer | 128,256 | `0.10264` |
+| [`wchai/swe-pretrain-baseline-906m`](https://huggingface.co/wchai/swe-pretrain-baseline-906m) | 906.1M | 1,431.4M | Dense Qwen3 Transformer | 128,256 | `0.09321` |
+| [`wchai/swe-pretrain-swarm-recipe-22.8m`](https://huggingface.co/wchai/swe-pretrain-swarm-recipe-22.8m) | 22.8M | 56.3M | Single-pass Inkling 2 Mini | 32,768 | `0.13159` |
+| [`wchai/swe-pretrain-swarm-recipe-103m`](https://huggingface.co/wchai/swe-pretrain-swarm-recipe-103m) | 102.6M | 152.9M | Single-pass Inkling 2 Mini | 32,768 | `0.10609` |
+| [`wchai/swe-pretrain-swarm-recipe-341m`](https://huggingface.co/wchai/swe-pretrain-swarm-recipe-341m) | 341.1M | 408.2M | Single-pass Inkling 2 Mini | 32,768 | `0.08638` |
+| [`wchai/swe-pretrain-swarm-recipe-905m`](https://huggingface.co/wchai/swe-pretrain-swarm-recipe-905m) | 905.4M | 1,039.6M | Single-pass Inkling 2 Mini | 32,768 | `0.07955` |
 
-Load a local checkpoint folder (or Hugging Face repository ID) and run inference or scoring:
+Each repository holds the same weights in two formats: `model.pt` for `swe_pretrain.models`, and `model.safetensors`
+with a plain-PyTorch modeling file for `transformers`. The tokenizer ships with each model, together with the Llama 3
+license and notice for the baseline ladder's Llama 3 tokenizer.
+
+Load with `transformers`:
+
+```python
+from transformers import AutoModelForCausalLM
+
+model = AutoModelForCausalLM.from_pretrained("wchai/swe-pretrain-swarm-recipe-905m", trust_remote_code=True)
+```
+
+Or load a local checkpoint folder (or Hugging Face repository ID) with this package and run inference or scoring:
 
 ```python
 from swe_pretrain.models import load
