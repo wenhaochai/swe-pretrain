@@ -1,0 +1,91 @@
+{
+ "files": {
+  "code/a4_sconv.py": {
+   "sha256": "0011f87e3ee07fe32dcc1acc7b7cd7e0a08823d64876053b711e9dfa826db4ba",
+   "source_sha256": "0011f87e3ee07fe32dcc1acc7b7cd7e0a08823d64876053b711e9dfa826db4ba"
+  },
+  "code/inkling_attn_fused.py": {
+   "sha256": "2c50268040e7e02f32989eb2a5839a0afea43ec2754a1d749248c77e7ebe4311",
+   "source_sha256": "2c50268040e7e02f32989eb2a5839a0afea43ec2754a1d749248c77e7ebe4311"
+  },
+  "code/inkling_attnres_v2.py": {
+   "sha256": "ee6c0c45801e07b1ca6df878ad72e8f4d16815fa8465684938cd48d340ca1533",
+   "source_sha256": "ee6c0c45801e07b1ca6df878ad72e8f4d16815fa8465684938cd48d340ca1533"
+  },
+  "code/inkling_ckpt.py": {
+   "sha256": "b67e85a99ce18d1cadec7277967977f26422fe4ca9c35bfc1545eb48fb5ec262",
+   "source_sha256": "b67e85a99ce18d1cadec7277967977f26422fe4ca9c35bfc1545eb48fb5ec262"
+  },
+  "code/inkling_sconv.py": {
+   "sha256": "fb08ad3ee8f2ea3f36f2284d179661a20da41b607d4cf3935b090be488acc59d",
+   "source_sha256": "fb08ad3ee8f2ea3f36f2284d179661a20da41b607d4cf3935b090be488acc59d"
+  },
+  "code/inkling_static_sconv.py": {
+   "sha256": "a5e02516084390db650e97801851cb93150c24178dc713c4470ddc8f72148502",
+   "source_sha256": "a5e02516084390db650e97801851cb93150c24178dc713c4470ddc8f72148502"
+  },
+  "code/lexical.py": {
+   "sha256": "36606c480698bd17ab498b7709bd8f3898659128e12cd882099308417be564bd",
+   "source_sha256": "36606c480698bd17ab498b7709bd8f3898659128e12cd882099308417be564bd"
+  },
+  "code/model.py": {
+   "sha256": "44f4d94b61660ddafda12f10fa1a45756546df80e76ce425b51eeacd710e5e52",
+   "source_sha256": "44f4d94b61660ddafda12f10fa1a45756546df80e76ce425b51eeacd710e5e52"
+  },
+  "code/sac_ckpt.py": {
+   "sha256": "f71a3710f11552116102b7b61e23be0f52f3ea41a9a087a98b5c54bea031f48f",
+   "source_sha256": "f71a3710f11552116102b7b61e23be0f52f3ea41a9a087a98b5c54bea031f48f"
+  },
+  "code/sr19_attn_fwd128.py": {
+   "sha256": "2708cbff2903533dfefd0b3ff572d728d95c40e58934bdace3a7cc4f1005f1c9",
+   "source_sha256": "2708cbff2903533dfefd0b3ff572d728d95c40e58934bdace3a7cc4f1005f1c9"
+  },
+  "code/sr53_attn_dq128.py": {
+   "sha256": "527fcfd15288507f4ba8bf5133098b242597ebbb6c50feaa16fe283a73592b29",
+   "source_sha256": "527fcfd15288507f4ba8bf5133098b242597ebbb6c50feaa16fe283a73592b29"
+  },
+  "code/sr53_attn_gl128.py": {
+   "sha256": "4c57577cba24ec4f4ff1279247ad6575bc17133efa653782d8646729d462ffb9",
+   "source_sha256": "4c57577cba24ec4f4ff1279247ad6575bc17133efa653782d8646729d462ffb9"
+  },
+  "code/sr70_attn_dkv128.py": {
+   "sha256": "52ea02819a26c0f0d86b6ab03434abd17c09cbc601040c13b5e5f30f212ef609",
+   "source_sha256": "52ea02819a26c0f0d86b6ab03434abd17c09cbc601040c13b5e5f30f212ef609"
+  },
+  "code/sr72_attn_gl.py": {
+   "sha256": "ebb5239b618759f73f7999566be5734fe83904c971d957794dd322126442089e",
+   "source_sha256": "ebb5239b618759f73f7999566be5734fe83904c971d957794dd322126442089e"
+  },
+  "code/sr72_attn_gl2.py": {
+   "sha256": "5c0712db07449a364ab37d4ae24ff8517793fa686da59eaab12186017028d03e",
+   "source_sha256": "5c0712db07449a364ab37d4ae24ff8517793fa686da59eaab12186017028d03e"
+  },
+  "code/sr72_attn_gl2h.py": {
+   "sha256": "92a10698095f8c88a7243f705f5fa3940a842a7a7b2648fcea37ad9c10ce6163",
+   "source_sha256": "92a10698095f8c88a7243f705f5fa3940a842a7a7b2648fcea37ad9c10ce6163"
+  },
+  "cuda_kernels.py": {
+   "sha256": "ac60e44b4d661b6243d696fb150c94b734b35d8da76beed4d00813f411a55c72",
+   "source_sha256": "ac60e44b4d661b6243d696fb150c94b734b35d8da76beed4d00813f411a55c72"
+  },
+  "optim_zero1.py": {
+   "sha256": "a70c87443e2243dc8a73aaa9672189e73fffea7437e3830a6972be63196ecf62",
+   "source_sha256": "a70c87443e2243dc8a73aaa9672189e73fffea7437e3830a6972be63196ecf62"
+  },
+  "run_ot_ink.py": {
+   "sha256": "db275007bbd093434ce125778d23f40a3eed51c3a804accd46fd11f4f8573237",
+   "source_sha256": "db275007bbd093434ce125778d23f40a3eed51c3a804accd46fd11f4f8573237"
+  },
+  "train_ot_ink.py": {
+   "modified": "adds --init_state PATH: torch.load(weights_only=True) + load_state_dict(strict=True) right after model.init_weights(args.seed); asserts every tensor finite",
+   "sha256": "03fc0420585dd09bd386cae3b7c8ba13b226a1bcabc68ee5853d348437874990",
+   "source_sha256": "dd20db1902ef1bf279ffbc66ad0e8bb8c314f5726febc548b70d020ba3820a43"
+  }
+ },
+ "kernel_set": {
+  "130m": "gd_g1",
+  "300m": "gd_g1"
+ },
+ "source": "overtrain_inkling (frozen copy; comments scrubbed for release)",
+ "tree_sha256": "6be88996f002757959d3362dabb43f721afde05ad594384e55b162a98edef81f"
+}
