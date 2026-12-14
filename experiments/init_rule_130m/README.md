@@ -33,6 +33,7 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 | `k_proj` radius ×0.5 on sliding-window layers only | `rules/kproj_sliding_half` | `4af3f1b7c838…` | 0 | 0.17416 |
 | `rel_proj` radius ×0.5 (the positional-bias table) | `rules/reltable_radius_half` | `f8b2a84fdaaa…` | 0 | 0.16775 |
 | `sink_proj` radius ×√((H+KV)/(2·KV)) on full-attention layers | `rules/sink_full_gqa_scale` | `a1dd902fedeb…` | 0 | 0.16805 |
+| Embedding std 0.5/√D, the reference draw rescaled | `rules/embed_rescale_half` | `15084c99719d…` | 0 | 0.16392 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
