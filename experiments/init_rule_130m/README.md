@@ -47,6 +47,7 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 | Embedding private slice ×√(D/2), shared slices kept | `rules/embed_private_slice_scale` | `a962b0243c7c…` | 0 | 0.16605 |
 | Attention output-gate projection ×2 | `rules/ogate_radius_x2` | `a082d122b72f…` | 0 | 0.17485 |
 | Embedding ×√D (std 1/√D), reference draw kept | `rules/embed_scale_sqrtD` | `d83a87a86068…` | 0 | 0.16973 |
+| `dyn_sconv_std` plus full-attention `k_proj` ×√((2K+1)/(K+1)) | `rules/dyn_sconv_std_kproj_parity` | `3bbd9dd5d158…` | 0 | 0.16453 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
