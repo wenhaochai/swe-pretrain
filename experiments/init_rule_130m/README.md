@@ -49,6 +49,7 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 | Embedding ×√D (std 1/√D), reference draw kept | `rules/embed_scale_sqrtD` | `d83a87a86068…` | 0 | 0.16973 |
 | `dyn_sconv_std` plus full-attention `k_proj` ×√((2K+1)/(K+1)) | `rules/dyn_sconv_std_kproj_parity` | `3bbd9dd5d158…` | 0 | 0.16453 |
 | Full-attention `o_proj`: half the heads per KV group blended 45° toward `v_proj` (norms kept) | `rules/ov_copy_full_attn` | `1e1d8954be7a…` | 0 | 0.16474 |
+| MLP `down_proj` columns blended toward `up_proj`ᵀ, weight √(D/inter) (norms kept) | `rules/mlp_down_up_copy` | `c520db6b3073…` | 0 | 0.17092 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
