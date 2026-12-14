@@ -41,6 +41,7 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 | Polar conditioning of every attention MuonH matrix (radii kept) | `rules/attn_polar_condition` | `c22c4172932f…` | 0 | 0.16946 |
 | `post_mlp_sconv` taps: causal 4-gram rotation by π/4 | `rules/post_mlp_sconv_rot45` | `ae040dcf9f3a…` | 0 | 0.16832 |
 | `gate_proj` radius ×2 (√ of the gate softcap) | `rules/gateproj_radius_x2` | `1f176c53b863…` | 0 | 0.16591 |
+| Embedding = 0.5 × a symplectic copy of `lm_head`, per slice | `rules/embed_head_symplectic` | `46a85bf408e6…` | 0 | 0.16810 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
