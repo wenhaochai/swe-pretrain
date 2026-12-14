@@ -30,6 +30,8 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 | `gate_proj` radius ×0.40 | `rules/gateproj_radius_x0.40` | `29f48363c961…` | 0 | 0.17225 |
 | `o_proj` and `down_proj` ×1/√(1+pos) within each residual block | `rules/intrablock_resid_decay` | `310453c78d65…` | 0 | 0.16673 |
 | Damped symmetric polar orthogonalization of every trunk matrix, per GQA group, norm kept | `rules/gqa_polar_damped` | `93953aac590a…` | 0 | 0.17050 |
+| `k_proj` radius ×0.5 on sliding-window layers only | `rules/kproj_sliding_half` | `4af3f1b7c838…` | 0 | 0.17416 |
+| `rel_proj` radius ×0.5 (the positional-bias table) | `rules/reltable_radius_half` | `f8b2a84fdaaa…` | 0 | 0.16775 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
