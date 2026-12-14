@@ -35,6 +35,7 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 | `sink_proj` radius ×√((H+KV)/(2·KV)) on full-attention layers | `rules/sink_full_gqa_scale` | `a1dd902fedeb…` | 0 | 0.16805 |
 | Embedding std 0.5/√D, the reference draw rescaled | `rules/embed_rescale_half` | `15084c99719d…` | 0 | 0.16392 |
 | `k_sconv_proj` and `v_sconv_proj` radius ×`sconv_init_std` on full-attention layers | `rules/dyn_sconv_std` | `9bc5a1ad163d…` | 0 | 0.16498 |
+| `k_sconv_proj` and `v_sconv_proj` radius ×`sconv_init_std` on full-attention layers | `rules/dyn_sconv_std` | `9bc5a1ad163d…` | 1 | 0.16632 |
 | `rel_proj` on a smooth log-distance basis, radius kept | `rules/rel_smooth_basis` | `e6f39e0d82de…` | 0 | 0.16611 |
 | Embedding std 0.5/√D (reference draw) plus a causal K-gram key shingle | `rules/embres_kshingle` | `9e73c38d7783…` | 0 | 0.16770 |
 | `rel_linear` radius ×1/√d_rel (the positional query) | `rules/rel_query_inv_sqrt_drel` | `4d7bc7516d53…` | 0 | 0.16734 |
