@@ -64,6 +64,7 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 | `post_attention_layernorm` × √(attn_out_scale_init / mlp_out_scale_init) (×2) | `rules/paln_quad_parity` | `a12ca72cf961…` | 0 | 0.16422 |
 | sliding-layer `post_mlp_sconv`: DC-null white-noise filter | `rules/sliding_post_mlp_sconv_dcnull` | `985b74f91063…` | 0 | 0.16851 |
 | `gate_proj` scaled so std(gate) = mlp_gate_softcap | `rules/gate_unit_softcap` | `00071060986b…` | 0 | 0.16625 |
+| sliding-layer `o_proj`: GQA sibling heads set to +Vᵀ and −Vᵀ (norm kept) | `rules/sliding_ov_dipole` | `e74dc9472db1…` | 0 | 0.16652 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
