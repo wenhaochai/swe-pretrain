@@ -56,6 +56,7 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 | Embedding ×0.5√D plus `dyn_sconv_std` | `rules/combo_embed_dyn_sconv_std` | `604a9b004e7d…` | 0 | 0.16544 |
 | `o_proj`: the mean over GQA sibling heads halved (norm kept) | `rules/oproj_sibling_mean_half` | `717b25c2…` | 0 | 0.16502 |
 | `post_mlp_scale_parity` plus `dyn_sconv_std` | `rules/combo_postmlp_dyn_sconv` | `797b2262f82b…` | 0 | 0.16532 |
+| `post_mlp_scale` = √(attn_out_scale_init · mlp_out_scale_init) (0.5 → 1.0) | `rules/post_mlp_scale_half` | `a5aa4e50156d…` | 0 | 0.16429 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
