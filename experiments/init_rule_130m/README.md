@@ -66,6 +66,13 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 | `gate_proj` scaled so std(gate) = mlp_gate_softcap | `rules/gate_unit_softcap` | `00071060986b…` | 0 | 0.16625 |
 | sliding-layer `o_proj`: GQA sibling heads set to +Vᵀ and −Vᵀ (norm kept) | `rules/sliding_ov_dipole` | `e74dc9472db1…` | 0 | 0.16652 |
 
+From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs at init seed 0):
+
+| Rule | Directory | init.py sha256 | Init seed | 300m Dev AgenticBPB |
+| --- | --- | --- | --- | --- |
+| `o_gate_proj`: GQA heads blended −45° toward −`v_proj` (norm kept) | `rules/ogate_v_antiecho` | `5612c23bc589…` | 0 | 0.14556 |
+| `v_proj` of the sliding layer before each full-attention layer: half the KV groups blended +45° for a q-k / o-v induction pair (norm kept) | `rules/vproj_olsson_halfkv` | `06bbd41c1d33…` | 0 | 0.14363 |
+
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
 Lower Dev AgenticBPB is better.
