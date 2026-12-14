@@ -12,7 +12,7 @@ The model, the optimizer, the data, the data order, the step count and the score
 | `ink/` | The frozen trainer: Inkling 2 Mini (`ink/code/model.py`), MuonH and AdamH (`ink/optim_zero1.py`), the training loop (`ink/train_ot_ink.py`) and its attention and short-convolution kernels (`ink/code/`). |
 | `ink/FROZEN.json` | The sha256 of each trainer file as it ran (tree sha256 `6be88996f002757959d3362dabb43f721afde05ad594384e55b162a98edef81f`). |
 | `nanotb/init_gen.py`, `nanotb/init_common.py` | Builds the model on CPU, runs the reference init, then calls the rule's `init_weights(model, cfg, seed)` and saves the state_dict. |
-| `rules/<rule>/init.py` | The four rules of the record, byte-identical to the submitted files. |
+| `rules/<rule>/init.py` | The rules of the record, byte-identical to the submitted files. |
 
 The trainer files differ from the files that ran only in comments, docstrings and two default data paths.
 Their Python syntax trees are identical once docstrings and those two path constants are set aside.
@@ -26,6 +26,7 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 | `k_proj` radius ×2.2 (sliding) and ×1.36 (full) | `rules/kproj_radius_x2.2` | `5397247171ff…` | 0 | 0.17402 |
 | `k_proj` radius at the L2 clip | `rules/kproj_radius_clip` | `f44661e84ef9…` | 0 | 0.16724 |
 | Embedding std 0.5/√D | `rules/embed_std_half` | `c41dc89d7c4d…` | 0 | 0.16318 |
+| `o_gate_proj` radius ×0.25 | `rules/ogate_radius_quarter` | `6db6a3742620…` | 0 | 0.17084 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 Lower Dev AgenticBPB is better.
