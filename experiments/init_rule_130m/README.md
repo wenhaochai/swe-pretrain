@@ -27,6 +27,7 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 | `k_proj` radius at the L2 clip | `rules/kproj_radius_clip` | `f44661e84ef9…` | 0 | 0.16724 |
 | Embedding std 0.5/√D | `rules/embed_std_half` | `c41dc89d7c4d…` | 0 | 0.16318 |
 | `o_gate_proj` radius ×0.25 | `rules/ogate_radius_quarter` | `6db6a3742620…` | 0 | 0.17084 |
+| `gate_proj` radius ×0.40 | `rules/gateproj_radius_x0.40` | `29f48363c961…` | 0 | 0.17225 |
 | `o_proj` and `down_proj` ×1/√(1+pos) within each residual block | `rules/intrablock_resid_decay` | `310453c78d65…` | 0 | 0.16673 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
