@@ -52,6 +52,7 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 | MLP `down_proj` columns blended toward `up_proj`ᵀ, weight √(D/inter) (norms kept) | `rules/mlp_down_up_copy` | `c520db6b3073…` | 0 | 0.17092 |
 | `post_mlp_scale` = `attn_out_scale_init` (0.5 → 2.0) | `rules/post_mlp_scale_parity` | `40dc4ee20706…` | 0 | 0.16293 |
 | Embedding ×0.5√D plus the q-k self-match | `rules/combo_embed_qk_selfmatch` | `6a1a75ff1ebf…` | 0 | 0.16475 |
+| `lm_head` per DualSurface slice: tight frame with equal row norms (norms kept) | `rules/head_slice_tight_frame` | `c5c43c63e0ef…` | 0 | 0.16587 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
