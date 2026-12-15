@@ -114,6 +114,9 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Full-attention `k_proj` blended toward the sum of its group's query matrices (group norm kept) | `rules/full_k_sibling_consensus` | `eaad149c89e2…` | 0 | 0.14200 |
 | sap with the sliding gain signs set against the channelwise OV echo | `rules/sap_signed_ov_brake` | `022ed1859ec1…` | 0 | 0.14231 |
 | sap's forward with faster learning of the sliding MLP temporal kernel (gauge on `post_mlp_sconv`) | `rules/sap_mlp_lag_mobility` | `b56a62cec0b8…` | 0 | 0.14198 |
+| sap's forward with faster learning of the sliding MLP input gain (layernorm /r, gate and up x r) | `rules/sap_mlp_input_gain_rate` | `1d14f639fff8…` | 0 | 0.14288 |
+| SwiGLU nullgate tilt (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/swiglu_nullgate_tilt` | `a7fb5eea9627…` | 1 | 0.14255 |
+| down_proj/up_proj angle transport (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/down_up_angle_transport` | `956bbeb5934b…` | 1 | 0.14547 |
 | Sliding-layer `post_attn_sconv` common-mode subtraction (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_sconv_common_mode` | `f5709710a24d…` | 1 | 0.14313 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
