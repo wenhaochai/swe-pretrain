@@ -9,14 +9,14 @@ import torch
 
 
 def _embed_rescale_05(model, cfg):
-    # init-10/embed-rescale-05 (job 24, w9704), verbatim rule.
+    # init-10/embed-rescale-05, verbatim rule.
     P = dict(model.named_parameters())
     D = cfg["hidden"]
     P["embed.weight"].mul_(0.5 * math.sqrt(D))
 
 
 def _qk_selfmatch(model, cfg):
-    # init-03/exp04-gqa-qk-selfmatch (job 43, w9730, init.py 93c41489), body verbatim.
+    # init-03/exp04-gqa-qk-selfmatch (init.py 93c41489), body verbatim.
     roles = cfg["roles"]
     h_num = int(cfg["heads"])
     kv_num = int(cfg["kv_heads"])

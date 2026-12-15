@@ -9,7 +9,7 @@ import torch
 
 
 def _post_mlp_scale_parity(model, cfg):
-    # init-01/exp05-post-mlp-scale-parity (job 40, w9754), verbatim rule.
+    # init-01/exp05-post-mlp-scale-parity, verbatim rule.
     if not cfg.get("sublayer_scale"):
         return
     target = float(cfg["attn_out_scale_init"])
@@ -21,7 +21,7 @@ def _post_mlp_scale_parity(model, cfg):
 
 
 def _dyn_sconv_std(model, cfg):
-    # init-07/exp02-dyn-sconv-std (job 17 w9697, job 76 w9741; init.py 9bc5a1ad), verbatim rule.
+    # init-07/exp02-dyn-sconv-std (init.py 9bc5a1ad), verbatim rule.
     sconv_std = float(cfg["sconv_init_std"])
     roles = cfg["roles"]
     for name, param in model.named_parameters():

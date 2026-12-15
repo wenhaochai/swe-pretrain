@@ -20,6 +20,8 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 
 ## Rules
 
+Three rule files (`combo_embed_qk_selfmatch`, `combo_postmlp_dyn_sconv`, `sliding_v_neg_ov`) had internal run numbers trimmed from their comments after scoring. The code is unchanged, and the table gives the sha256 of the file as published.
+
 | Rule | Path | init.py sha256 | Init seed | Dev AgenticBPB |
 |---|---|---|---:|---:|
 | Reference rule | `rules/reference` | `108005e1de7a…` | 0 | 0.16913 |
@@ -51,11 +53,11 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 | Full-attention `o_proj`: half the heads per KV group blended 45° toward `v_proj` (norms kept) | `rules/ov_copy_full_attn` | `1e1d8954be7a…` | 0 | 0.16474 |
 | MLP `down_proj` columns blended toward `up_proj`ᵀ, weight √(D/inter) (norms kept) | `rules/mlp_down_up_copy` | `c520db6b3073…` | 0 | 0.17092 |
 | `post_mlp_scale` = `attn_out_scale_init` (0.5 → 2.0) | `rules/post_mlp_scale_parity` | `40dc4ee20706…` | 0 | 0.16293 |
-| Embedding ×0.5√D plus the q-k self-match | `rules/combo_embed_qk_selfmatch` | `6a1a75ff1ebf…` | 0 | 0.16475 |
+| Embedding ×0.5√D plus the q-k self-match | `rules/combo_embed_qk_selfmatch` | `b22e2f6f5178…` | 0 | 0.16475 |
 | `lm_head` per DualSurface slice: tight frame with equal row norms (norms kept) | `rules/head_slice_tight_frame` | `c5c43c63e0ef…` | 0 | 0.16587 |
 | Embedding ×0.5√D plus `dyn_sconv_std` | `rules/combo_embed_dyn_sconv_std` | `604a9b004e7d…` | 0 | 0.16544 |
-| `o_proj`: the mean over GQA sibling heads halved (norm kept) | `rules/oproj_sibling_mean_half` | `717b25c2…` | 0 | 0.16502 |
-| `post_mlp_scale_parity` plus `dyn_sconv_std` | `rules/combo_postmlp_dyn_sconv` | `797b2262f82b…` | 0 | 0.16532 |
+| `o_proj`: the mean over GQA sibling heads halved (norm kept) | `rules/oproj_sibling_mean_half` | `717b25c2cab7…` | 0 | 0.16502 |
+| `post_mlp_scale_parity` plus `dyn_sconv_std` | `rules/combo_postmlp_dyn_sconv` | `f1240d12e2d6…` | 0 | 0.16532 |
 | `post_mlp_scale` = √(attn_out_scale_init · mlp_out_scale_init) (0.5 → 1.0) | `rules/post_mlp_scale_half` | `a5aa4e50156d…` | 0 | 0.16429 |
 | `down_proj` × attn_out_scale_init / mlp_out_scale_init (×4; same function as post_mlp parity) | `rules/down_proj_parity` | `c1a46b358e42…` | 0 | 0.16361 |
 | sliding-layer `post_attn_scale` = mlp_out_scale_init | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 0 | 0.16320 |
@@ -73,7 +75,7 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | `o_gate_proj`: GQA heads blended −45° toward −`v_proj` (norm kept) | `rules/ogate_v_antiecho` | `5612c23bc589…` | 0 | 0.14556 |
 | `v_proj` of the sliding layer before each full-attention layer: half the KV groups blended +45° for a q-k / o-v induction pair (norm kept) | `rules/vproj_olsson_halfkv` | `06bbd41c1d33…` | 0 | 0.14363 |
 | `up_proj`: each row made orthogonal to its gate row, row norms kept, signs balanced across rows | `rules/up_gate_signbal` | `ed5fefda9976…` | 0 | 0.14359 |
-| sliding-layer `v_proj` blended −45° toward −`o_proj`ᵀ (norm kept) | `rules/sliding_v_neg_ov` | `bcfcb7d27ad6…` | 0 | 0.14818 |
+| sliding-layer `v_proj` blended −45° toward −`o_proj`ᵀ (norm kept) | `rules/sliding_v_neg_ov` | `6c816e1642e0…` | 0 | 0.14818 |
 | MLP `down_proj` tilted toward the next layer's key subspace (norm kept) | `rules/down_next_k_subspace` | `6b9e0e37db6d…` | 0 | 0.14414 |
 | `q_scale`: the first query head of each KV group set to a higher starting temperature | `rules/qscale_anchor_temp` | `64d97e02f725…` | 0 | 0.15287 |
 | Full-attention `o_proj`: half the heads per KV group blended 45° toward `v_proj` (same file as above) | `rules/ov_copy_full_attn` | `1e1d8954be7a…` | 0 | 0.15042 |

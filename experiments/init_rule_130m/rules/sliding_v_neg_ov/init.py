@@ -3,7 +3,7 @@
 In Inkling2Mini (`model.py:890-959, 1034-1038, 1109-1183`), 10 of 12 transformer blocks at
 130m/300m (20/24 at 520m, 15/18 at 1_2b) are 1,024-window causal `sliding` attention layers
 (`role["layer_kind"] == "sliding"`), while 2/12 (4/24, 3/18) are `full` global retrieval
-layers (`L3, L9` at 130m/300m). At step 0, `init-02 job 29` (`w9747 = 0.164744`, `-0.003731`)
+layers (`L3, L9` at 130m/300m). At step 0, one 130m run (`0.164744`, `-0.003731`)
 proved positive `+45 deg` `+OV` copy helps on the 2 `full` `BlockAttnRes`-reset layers, whereas
 applying `+OV` across `sliding` layers explodes common-mode prefix DC (`47.4% -> 67.2%` at
 130m, `51.3% -> 73.8%` at 300m) and collapses centered hidden participation ratio `PR_ac`
