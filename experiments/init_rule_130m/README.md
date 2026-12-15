@@ -127,6 +127,9 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Full K toward sibling consensus (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/full_k_sibling_consensus` | `eaad149c89e2…` | 1 | 0.14165 |
 | sap's forward with faster gain learning in full-attention chunks | `rules/sap_chunk_gain_rate` | `4ea1cffa7046…` | 0 | 0.14313 |
 | q-k self-match at half angle (22.5 deg) | `rules/qk_selfmatch_half_angle` | `ce70148665da…` | 0 | 0.14356 |
+| sap with MLP lag mobility (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_mlp_lag_mobility` | `b56a62cec0b8…` | 1 | 0.14208 |
+| Full attention: only the negative sibling reader of the bipolar rule | `rules/full_negative_reader` | `0e90a4e64ab9…` | 0 | 0.14375 |
+| sap plus the full-layer MLP write at the half log step | `rules/m10_sap_full_mlp_half` | `7d0ea82fde92…` | 0 | 0.14256 |
 | Sliding-layer `post_attn_sconv` common-mode subtraction (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_sconv_common_mode` | `f5709710a24d…` | 1 | 0.14313 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
