@@ -146,6 +146,7 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | SwiGLU nullgate tilt (same file as above), init seed 2 (seed-2 reference 0.14548, one run) | `rules/swiglu_nullgate_tilt` | `a7fb5eea9627…` | 2 | 0.14441 |
 | Disjoint writes with the muted MLP channels opened by their temporal taps | `rules/tap_open` | `541cf6cc9917…` | 0 | 0.14147 |
 | SwiGLU nullgate with the same total tilt spread evenly over the channels | `rules/flat_null` | `17d6a09d5553…` | 0 | 0.15354 |
+| MLP `up_proj` radius ×2 (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/up_proj_x2` | `f667ac2b4fb4…` | 1 | 0.14225 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
