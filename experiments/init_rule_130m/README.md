@@ -109,6 +109,10 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | q-k self-match on full-attention layers only | `rules/qk_selfmatch_full_only` | `4f027de96f8f…` | 0 | 0.14385 |
 | Lag impulse plus a second signed lag choice (offsets 2, 3) at sliding chunk entries | `rules/lag_chunk_entry_switch` | `73f6fae9039f…` | 0 | 0.14354 |
 | Merge m06b (same files as above), init seed 1 (seed-1 reference 0.14455) | `rules/m06b_sap_olsson` | `c816068189bf…` | 1 | 0.14342 |
+| Sliding attention branch and MLP write disjoint channels (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_disjoint_writes` | `4ae18a28ac7f…` | 1 | 0.14232 |
+| sap's step-0 function one log step further along the gauge: sliding `o_proj` radius x4, sliding gain /8 | `rules/sap_gauge_o4` | `239d25f2eb41…` | 0 | 0.14298 |
+| Full-attention `k_proj` blended toward the sum of its group's query matrices (group norm kept) | `rules/full_k_sibling_consensus` | `eaad149c89e2…` | 0 | 0.14200 |
+| sap with the sliding gain signs set against the channelwise OV echo | `rules/sap_signed_ov_brake` | `022ed1859ec1…` | 0 | 0.14231 |
 | Sliding-layer `post_attn_sconv` common-mode subtraction (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_sconv_common_mode` | `f5709710a24d…` | 1 | 0.14313 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
