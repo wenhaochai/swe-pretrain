@@ -78,6 +78,10 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | `q_scale`: the first query head of each KV group set to a higher starting temperature | `rules/qscale_anchor_temp` | `64d97e02f725…` | 0 | 0.15287 |
 | Full-attention `o_proj`: half the heads per KV group blended 45° toward `v_proj` (same file as above) | `rules/ov_copy_full_attn` | `1e1d8954be7a…` | 0 | 0.15042 |
 | One query head per KV group blended 45° toward its key (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/qk_selfmatch_one_head` | `93c4148924e7…` | 1 | 0.14272 |
+| Full-attention `k_proj`: half the KV groups blended +45° toward a two-layer key-composition target from the preceding sliding block (norm kept) | `rules/kproj_olsson_kcomp_full` | `a3d4bc85adc1…` | 0 | 0.15052 |
+| `q_proj`: sibling query head r = 1 of each KV group matched to the token-private half of its key (norm kept) | `rules/qproj_r1_private_qk` | `5f534cf49d47…` | 0 | 0.14417 |
+| Merge: sliding post_attn_scale parity plus q-k self-match (`parts.py`) | `rules/m05_sap_qk` | `124b5b6e28dc…` | 0 | 0.14253 |
+| Pre-trunk prefix-smear gate bias sign flipped | `rules/smear_gate_open` | `a753736a9483…` | 0 | 0.15244 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
