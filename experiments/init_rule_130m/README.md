@@ -93,6 +93,8 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Merge: sliding post_attn_scale parity plus pre-full `v_proj` Olsson half-KV (`parts.py`) | `rules/m06b_sap_olsson` | `c816068189bf…` | 0 | 0.14178 |
 | Full-attention `q_proj`: sibling head r = rep-1 tilted toward a two-hop query-composition target (norm kept) | `rules/qproj_olsson_qcomp_full` | `161121296672…` | 0 | 0.14535 |
 | Sliding attention parity carried by the sliding `o_proj` matrix (radius /4) instead of `post_attn_scale` | `rules/sap_pinned_o` | `0c8694c612f7…` | 0 | 0.14307 |
+| Sliding attention and MLP branches write disjoint residual channels at equal RMS gain | `rules/sap_disjoint_writes` | `4ae18a28ac7f…` | 0 | 0.14162 |
+| Weak depth tags: MLP `up_proj` rows tilted by a signed unit vector read from `down_proj` (radius kept) | `rules/mlp_depth_tags` | `dfd500c2bcd5…` | 0 | 0.14338 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
