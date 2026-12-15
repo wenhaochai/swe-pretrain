@@ -72,6 +72,8 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | --- | --- | --- | --- | --- |
 | `o_gate_proj`: GQA heads blended −45° toward −`v_proj` (norm kept) | `rules/ogate_v_antiecho` | `5612c23bc589…` | 0 | 0.14556 |
 | `v_proj` of the sliding layer before each full-attention layer: half the KV groups blended +45° for a q-k / o-v induction pair (norm kept) | `rules/vproj_olsson_halfkv` | `06bbd41c1d33…` | 0 | 0.14363 |
+| `up_proj`: each row made orthogonal to its gate row, row norms kept, signs balanced across rows | `rules/up_gate_signbal` | `ed5fefda9976…` | 0 | 0.14359 |
+| sliding-layer `v_proj` blended −45° toward −`o_proj`ᵀ (norm kept) | `rules/sliding_v_neg_ov` | `bcfcb7d27ad6…` | 0 | 0.14818 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
