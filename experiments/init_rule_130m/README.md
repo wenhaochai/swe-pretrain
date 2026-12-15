@@ -102,6 +102,9 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Full-attention dynamic V lag j-1 initialized from K lag j (successor routing) | `rules/full_dyn_successor_v` | `818afb712ea7…` | 0 | 0.14442 |
 | SwiGLU `gate_proj` rows tilted in the null space of `down_proj`, cancelling the leading constant MLP write (row lengths kept) | `rules/swiglu_nullgate_tilt` | `a7fb5eea9627…` | 0 | 0.14235 |
 | Full-attention `q_scale` lowered on all heads to bound the dynamic-key tail | `rules/full_qscale_tail_cool` | `093adb7a05a7…` | 0 | 0.15369 |
+| Lag impulse with the second pole rotated through lags 1, 2, 4 by layer position in a chunk | `rules/lag_impulse_dilated` | `06cb7ebff5cd…` | 0 | 0.14219 |
+| Lag impulse with a position-neutral tail beyond lag 1 at the reference table radius | `rules/lag_impulse_neutral_tail` | `8a86e755f1a3…` | 0 | 0.14267 |
+| Sliding relative-position table: lags 0 and 1 set to opposite poles (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_lag_impulse` | `70a779d2f385…` | 1 | 0.14381 |
 | Sliding-layer `post_attn_sconv` common-mode subtraction (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_sconv_common_mode` | `f5709710a24d…` | 1 | 0.14313 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
