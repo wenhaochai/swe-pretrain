@@ -76,6 +76,8 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | sliding-layer `v_proj` blended −45° toward −`o_proj`ᵀ (norm kept) | `rules/sliding_v_neg_ov` | `bcfcb7d27ad6…` | 0 | 0.14818 |
 | MLP `down_proj` tilted toward the next layer's key subspace (norm kept) | `rules/down_next_k_subspace` | `6b9e0e37db6d…` | 0 | 0.14414 |
 | `q_scale`: the first query head of each KV group set to a higher starting temperature | `rules/qscale_anchor_temp` | `64d97e02f725…` | 0 | 0.15287 |
+| Full-attention `o_proj`: half the heads per KV group blended 45° toward `v_proj` (same file as above) | `rules/ov_copy_full_attn` | `1e1d8954be7a…` | 0 | 0.15042 |
+| One query head per KV group blended 45° toward its key (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/qk_selfmatch_one_head` | `93c4148924e7…` | 1 | 0.14272 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
