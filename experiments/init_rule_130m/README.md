@@ -123,6 +123,10 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | sap's forward with faster static-key learning in full attention | `rules/sap_full_static_key_rate` | `3f73467d41f4…` | 0 | 0.14257 |
 | Full-attention differential reader of predecessor keys, on top of sap | `rules/full_diff_predecessor_reader` | `909082861240…` | 0 | 0.14226 |
 | Disjoint writes with the split chosen by each row's common-mode share | `rules/selective_complementary_writes` | `27730d133762…` | 0 | 0.14184 |
+| Full bipolar sibling readers (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/full_bipolar_siblings` | `c93adf8b09a4…` | 1 | 0.14288 |
+| Full K toward sibling consensus (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/full_k_sibling_consensus` | `eaad149c89e2…` | 1 | 0.14165 |
+| sap's forward with faster gain learning in full-attention chunks | `rules/sap_chunk_gain_rate` | `4ea1cffa7046…` | 0 | 0.14313 |
+| q-k self-match at half angle (22.5 deg) | `rules/qk_selfmatch_half_angle` | `ce70148665da…` | 0 | 0.14356 |
 | Sliding-layer `post_attn_sconv` common-mode subtraction (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_sconv_common_mode` | `f5709710a24d…` | 1 | 0.14313 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
