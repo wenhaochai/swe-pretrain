@@ -95,6 +95,9 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Sliding attention parity carried by the sliding `o_proj` matrix (radius /4) instead of `post_attn_scale` | `rules/sap_pinned_o` | `0c8694c612f7…` | 0 | 0.14307 |
 | Sliding attention and MLP branches write disjoint residual channels at equal RMS gain | `rules/sap_disjoint_writes` | `4ae18a28ac7f…` | 0 | 0.14161 |
 | Weak depth tags: MLP `up_proj` rows tilted by a signed unit vector read from `down_proj` (radius kept) | `rules/mlp_depth_tags` | `dfd500c2bcd5…` | 0 | 0.14338 |
+| Sliding `v_proj` row energy split equally between the key space and its complement (norm kept) | `rules/sliding_v_keyspace_split` | `a85a329b2bad…` | 0 | 0.15081 |
+| Sliding attention parity carried by the effective `post_attn_sconv` taps instead of `post_attn_scale` | `rules/sap_via_sconv_taps` | `ed83d0b80481…` | 0 | 0.14302 |
+| Sliding-layer `post_attn_sconv` common-mode subtraction (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_sconv_common_mode` | `f5709710a24d…` | 1 | 0.14313 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
