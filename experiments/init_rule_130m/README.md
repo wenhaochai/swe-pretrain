@@ -150,6 +150,7 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Disjoint writes with the muted MLP channels opened by their temporal taps (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/tap_open` | `541cf6cc9917…` | 1 | 0.14288 |
 | sap's forward with faster static-key learning in full attention (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_full_static_key_rate` | `3f73467d41f4…` | 1 | 0.14192 |
 | sap at half strength (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_half_strength` | `660cc7267513…` | 1 | 0.14182 |
+| Merge: full-attention K sibling consensus, disjoint writes and MLP lag mobility (`part_c.py`, `part_d.py`, `part_l.py`) | `rules/fb_cdl` | `9af765c2ccce…` | 0 | 0.14207 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
