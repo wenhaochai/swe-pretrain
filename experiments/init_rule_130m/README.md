@@ -82,6 +82,10 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | `q_proj`: sibling query head r = 1 of each KV group matched to the token-private half of its key (norm kept) | `rules/qproj_r1_private_qk` | `5f534cf49d47…` | 0 | 0.14417 |
 | Merge: sliding post_attn_scale parity plus q-k self-match (`parts.py`) | `rules/m05_sap_qk` | `124b5b6e28dc…` | 0 | 0.14253 |
 | Pre-trunk prefix-smear gate bias sign flipped | `rules/smear_gate_open` | `a753736a9483…` | 0 | 0.15244 |
+| MLP `up_proj` radius ×2 (gate unchanged) | `rules/up_proj_x2` | `f667ac2b4fb4…` | 0 | 0.14314 |
+| Sliding-layer relative-position table: lags 0 and 1 set to opposite poles, the energy taken from the other rows (norm kept) | `rules/sliding_lag_impulse` | `70a779d2f385…` | 0 | 0.14195 |
+| Sliding-layer `post_attn_sconv`: causal common-mode subtraction of the 4 taps | `rules/sliding_sconv_common_mode` | `f5709710a24d…` | 0 | 0.14224 |
+| One query head per KV group blended 45° toward its key, sliding layers only | `rules/qk_selfmatch_sliding_only` | `36b55516caa0…` | 0 | 0.14743 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
