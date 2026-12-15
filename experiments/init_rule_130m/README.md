@@ -131,6 +131,20 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Full attention: only the negative sibling reader of the bipolar rule | `rules/full_negative_reader` | `0e90a4e64ab9…` | 0 | 0.14375 |
 | sap plus the full-layer MLP write at the half log step | `rules/m10_sap_full_mlp_half` | `7d0ea82fde92…` | 0 | 0.14256 |
 | Sliding-layer `post_attn_sconv` common-mode subtraction (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_sconv_common_mode` | `f5709710a24d…` | 1 | 0.14313 |
+| Sliding parity in `o_proj` (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_pinned_o` | `0c8694c612f7…` | 1 | 0.14252 |
+| Sliding parity in the `post_attn_sconv` taps (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_via_sconv_taps` | `ed83d0b80481…` | 1 | 0.14285 |
+| sap with signs set against the OV echo (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_signed_ov_brake` | `022ed1859ec1…` | 1 | 0.14231 |
+| Disjoint writes split by common-mode share (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/selective_complementary_writes` | `27730d133762…` | 1 | 0.14218 |
+| Merge: sliding post_attn_scale parity plus up-gate sign balance (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/m06_sap_up` | `b33cd8fd25a2…` | 1 | 0.14268 |
+| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), at 300m | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 0 | 0.14225 |
+| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 1 | 0.14229 |
+| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 2 (seed-2 reference 0.14548, one run) | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 2 | 0.14186 |
+| Disjoint channel writes (same file as above), init seed 2 (seed-2 reference 0.14548, one run) | `rules/sap_disjoint_writes` | `4ae18a28ac7f…` | 2 | 0.14259 |
+| sap with MLP lag mobility (same file as above), init seed 2 (seed-2 reference 0.14548, one run) | `rules/sap_mlp_lag_mobility` | `b56a62cec0b8…` | 2 | 0.14295 |
+| Full K toward sibling consensus (same file as above), init seed 2 (seed-2 reference 0.14548, one run) | `rules/full_k_sibling_consensus` | `eaad149c89e2…` | 2 | 0.14422 |
+| Full bipolar sibling readers (same file as above), init seed 2 (seed-2 reference 0.14548, one run) | `rules/full_bipolar_siblings` | `c93adf8b09a4…` | 2 | 0.14279 |
+| SwiGLU nullgate tilt (same file as above), init seed 2 (seed-2 reference 0.14548, one run) | `rules/swiglu_nullgate_tilt` | `a7fb5eea9627…` | 2 | 0.14441 |
+| Disjoint writes with the muted MLP channels opened by their temporal taps | `rules/tap_open` | `541cf6cc9917…` | 0 | 0.14147 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
