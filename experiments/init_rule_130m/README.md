@@ -105,6 +105,10 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Lag impulse with the second pole rotated through lags 1, 2, 4 by layer position in a chunk | `rules/lag_impulse_dilated` | `06cb7ebff5cd…` | 0 | 0.14219 |
 | Lag impulse with a position-neutral tail beyond lag 1 at the reference table radius | `rules/lag_impulse_neutral_tail` | `8a86e755f1a3…` | 0 | 0.14267 |
 | Sliding relative-position table: lags 0 and 1 set to opposite poles (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_lag_impulse` | `70a779d2f385…` | 1 | 0.14381 |
+| Full attention: one sibling query head rotated toward its key and one away (bipolar readers, norms kept) | `rules/full_bipolar_siblings` | `c93adf8b09a4…` | 0 | 0.14230 |
+| q-k self-match on full-attention layers only | `rules/qk_selfmatch_full_only` | `4f027de96f8f…` | 0 | 0.14385 |
+| Lag impulse plus a second signed lag choice (offsets 2, 3) at sliding chunk entries | `rules/lag_chunk_entry_switch` | `73f6fae9039f…` | 0 | 0.14354 |
+| Merge m06b (same files as above), init seed 1 (seed-1 reference 0.14455) | `rules/m06b_sap_olsson` | `c816068189bf…` | 1 | 0.14342 |
 | Sliding-layer `post_attn_sconv` common-mode subtraction (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_sconv_common_mode` | `f5709710a24d…` | 1 | 0.14313 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
