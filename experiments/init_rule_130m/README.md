@@ -98,6 +98,8 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Sliding `v_proj` row energy split equally between the key space and its complement (norm kept) | `rules/sliding_v_keyspace_split` | `a85a329b2bad…` | 0 | 0.15081 |
 | Sliding attention parity carried by the effective `post_attn_sconv` taps instead of `post_attn_scale` | `rules/sap_via_sconv_taps` | `ed83d0b80481…` | 0 | 0.14302 |
 | Query gauge: `q_proj` x2 and `q_scale` /2 in every layer (same initial attention) | `rules/q_gauge_x2` | `1b1ddd765f5a…` | 0 | 0.14672 |
+| MLP `down_proj` blended with `up_proj` transposed at equal norm (constant-angle identity transport) | `rules/down_up_angle_transport` | `956bbeb5934b…` | 0 | 0.14266 |
+| Full-attention dynamic V lag j-1 initialized from K lag j (successor routing) | `rules/full_dyn_successor_v` | `818afb712ea7…` | 0 | 0.14442 |
 | Sliding-layer `post_attn_sconv` common-mode subtraction (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_sconv_common_mode` | `f5709710a24d…` | 1 | 0.14313 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
