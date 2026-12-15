@@ -91,6 +91,7 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | q-k self-match plus sign balance across output channels | `rules/qk_selfmatch_signbal` | `d42fe3bf1951…` | 0 | 0.15373 |
 | Merge: sliding post_attn_scale parity plus up-gate sign balance (`sap.py`, `up.py`) | `rules/m06_sap_up` | `b33cd8fd25a2…` | 0 | 0.14301 |
 | Merge: sliding post_attn_scale parity plus pre-full `v_proj` Olsson half-KV (`parts.py`) | `rules/m06b_sap_olsson` | `c816068189bf…` | 0 | 0.14178 |
+| Full-attention `q_proj`: sibling head r = rep-1 tilted toward a two-hop query-composition target (norm kept) | `rules/qproj_olsson_qcomp_full` | `161121296672…` | 0 | 0.14535 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
