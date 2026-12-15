@@ -87,6 +87,9 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Sliding-layer `post_attn_sconv`: causal common-mode subtraction of the 4 taps | `rules/sliding_sconv_common_mode` | `f5709710a24d…` | 0 | 0.14224 |
 | One query head per KV group blended 45° toward its key, sliding layers only | `rules/qk_selfmatch_sliding_only` | `36b55516caa0…` | 0 | 0.14743 |
 | `post_attn_scale` = `mlp_out_scale_init` on all 12 layers (full layers no longer spared) | `rules/sap_all12` | `1ad914a14172…` | 0 | 0.14384 |
+| Every `post_attn_scale` and `post_mlp_scale` divided by its output-scale init (both branch gains /4) | `rules/branch_gain_gauge_div4` | `517063653394…` | 0 | 0.14463 |
+| q-k self-match plus sign balance across output channels | `rules/qk_selfmatch_signbal` | `d42fe3bf1951…` | 0 | 0.15373 |
+| Merge: sliding post_attn_scale parity plus up-gate sign balance (`sap.py`, `up.py`) | `rules/m06_sap_up` | `b33cd8fd25a2…` | 0 | 0.14301 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
