@@ -119,6 +119,10 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | sap's forward with faster learning of the sliding MLP input gain (layernorm /r, gate and up x r) | `rules/sap_mlp_input_gain_rate` | `1d14f639fff8…` | 0 | 0.14288 |
 | SwiGLU nullgate tilt (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/swiglu_nullgate_tilt` | `a7fb5eea9627…` | 1 | 0.14255 |
 | down_proj/up_proj angle transport (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/down_up_angle_transport` | `956bbeb5934b…` | 1 | 0.14547 |
+| sap at half strength: sliding gains moved half the log step | `rules/sap_half_strength` | `660cc7267513…` | 0 | 0.14225 |
+| sap's forward with faster static-key learning in full attention | `rules/sap_full_static_key_rate` | `3f73467d41f4…` | 0 | 0.14257 |
+| Full-attention differential reader of predecessor keys, on top of sap | `rules/full_diff_predecessor_reader` | `909082861240…` | 0 | 0.14226 |
+| Disjoint writes with the split chosen by each row's common-mode share | `rules/selective_complementary_writes` | `27730d133762…` | 0 | 0.14184 |
 | Sliding-layer `post_attn_sconv` common-mode subtraction (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_sconv_common_mode` | `f5709710a24d…` | 1 | 0.14313 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
