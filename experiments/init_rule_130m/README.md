@@ -12,7 +12,7 @@ The model, the optimizer, the data, the data order, the step count and the score
 | `ink/` | The frozen trainer: Inkling 2 Mini (`ink/code/model.py`), MuonH and AdamH (`ink/optim_zero1.py`), the training loop (`ink/train_ot_ink.py`) and its attention and short-convolution kernels (`ink/code/`). |
 | `ink/FROZEN.json` | The sha256 of each trainer file as it ran (tree sha256 `6be88996f002757959d3362dabb43f721afde05ad594384e55b162a98edef81f`). |
 | `nanotb/init_gen.py`, `nanotb/init_common.py` | Builds the model on CPU, runs the reference init, then calls the rule's `init_weights(model, cfg, seed)` and saves the state_dict. |
-| `rules/<rule>/init.py` | The rules of the record, byte-identical to the submitted files. |
+| `rules/<rule>/init.py` | The rules of the record, byte-identical to the submitted files except for the trimmed comments named below. |
 
 The trainer files differ from the files that ran only in comments, docstrings and two default data paths.
 Their Python syntax trees are identical once docstrings and those two path constants are set aside.
@@ -101,7 +101,7 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Sliding-layer `post_attn_sconv`: causal common-mode subtraction of the 4 taps | `rules/sliding_sconv_common_mode` | `f5709710a24d…` | 0 | 0.14224 |
 | One query head per KV group blended 45° toward its key, sliding layers only | `rules/qk_selfmatch_sliding_only` | `36b55516caa0…` | 0 | 0.14743 |
 | `post_attn_scale` = `mlp_out_scale_init` on all 12 layers (full layers no longer spared) | `rules/sap_all12` | `1ad914a14172…` | 0 | 0.14384 |
-| Every `post_attn_scale` and `post_mlp_scale` divided by its output-scale init (both branch gains /4) | `rules/branch_gain_gauge_div4` | `517063653394…` | 0 | 0.14463 |
+| Every `post_attn_scale` and `post_mlp_scale` divided by attn_out_scale_init / mlp_out_scale_init (both branch gains /4) | `rules/branch_gain_gauge_div4` | `517063653394…` | 0 | 0.14463 |
 | q-k self-match plus sign balance across output channels | `rules/qk_selfmatch_signbal` | `d42fe3bf1951…` | 0 | 0.15373 |
 | Merge: sliding post_attn_scale parity plus up-gate sign balance (`sap.py`, `up.py`) | `rules/m06_sap_up` | `b33cd8fd25a2…` | 0 | 0.14301 |
 | Merge: sliding post_attn_scale parity plus pre-full `v_proj` Olsson half-KV (`parts.py`) | `rules/m06b_sap_olsson` | `c816068189bf…` | 0 | 0.14178 |
@@ -124,7 +124,7 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Lag impulse plus a second signed lag choice (offsets 2, 3) at sliding chunk entries | `rules/lag_chunk_entry_switch` | `73f6fae9039f…` | 0 | 0.14354 |
 | Merge m06b (same files as above), init seed 1 (seed-1 reference 0.14455) | `rules/m06b_sap_olsson` | `c816068189bf…` | 1 | 0.14342 |
 | Sliding attention branch and MLP write disjoint channels (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_disjoint_writes` | `4ae18a28ac7f…` | 1 | 0.14232 |
-| sap's step-0 function one log step further along the gauge: sliding `o_proj` radius x4, sliding gain /8 | `rules/sap_gauge_o4` | `239d25f2eb41…` | 0 | 0.14298 |
+| sap's step-0 function one log step further along the gauge: sliding `o_proj` radius x4, sliding `post_attn_scale` 1/8 | `rules/sap_gauge_o4` | `239d25f2eb41…` | 0 | 0.14298 |
 | Full-attention `k_proj` blended toward the sum of its group's query matrices (group norm kept) | `rules/full_k_sibling_consensus` | `eaad149c89e2…` | 0 | 0.14200 |
 | sap with the sliding gain signs set against the channelwise OV echo | `rules/sap_signed_ov_brake` | `022ed1859ec1…` | 0 | 0.14231 |
 | sap's forward with faster learning of the sliding MLP temporal kernel (gauge on `post_mlp_sconv`) | `rules/sap_mlp_lag_mobility` | `b56a62cec0b8…` | 0 | 0.14198 |
