@@ -189,6 +189,11 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | MLP `down_proj` tilted toward the next layer's key subspace (norm kept) (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/down_next_k_subspace` | `6b9e0e37db6d…` | 1 | 0.14392 |
 | Embedding draw times 0.5√512 at every width | `rules/embed_ratio130` | `eb629553b012…` | 0 | 0.14904 |
 | Embedding draw times 0.25√512 at every width | `rules/embed_ratio130_half` | `4f4ed827092d…` | 0 | 0.15274 |
+| `post_attn_scale` = `mlp_out_scale_init` on all 12 layers (full layers no longer spared) (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_all12` | `1ad914a14172…` | 1 | 0.14247 |
+| `post_attn_scale` = `mlp_out_scale_init` on all 12 layers (full layers no longer spared) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sap_all12` | `1ad914a14172…` | 2 | 0.14535 |
+| `post_attn_scale` = `mlp_out_scale_init` on all 12 layers (full layers no longer spared) (same file as above), init seed 3 (seed-3 reference 0.14393) | `rules/sap_all12` | `1ad914a14172…` | 3 | 0.14343 |
+| Sliding-layer `post_attn_scale` / 16 and `o_proj` × 16 (the reference function at step 0, with a scale that moves faster), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_ref_fast_k16` | `20c7082f850a…` | 1 | 0.14340 |
+| Sliding-layer `post_attn_scale` / 16 and `o_proj` × 16 (the reference function at step 0, with a scale that moves faster) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_ref_fast_k16` | `20c7082f850a…` | 2 | 0.14487 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
 
