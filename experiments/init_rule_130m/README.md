@@ -205,6 +205,8 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Sliding-layer `post_attn_scale` = 0.25 (half of sap) (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_quarter` | `7343532bfa45…` | 1 | 0.14278 |
 | Final norm gain starts at ln(vocabulary) / sqrt(width) = 0.375, not 1.0 | `rules/final_norm_gain_low` | `101fc85953a8…` | 0 | 0.14345 |
 | Final norm gain starts at ln(vocabulary) / sqrt(width) = 0.375, not 1.0 (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/final_norm_gain_low` | `101fc85953a8…` | 1 | 0.14255 |
+| Final norm gain starts at ln(vocabulary) / sqrt(width) = 0.375, not 1.0 (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/final_norm_gain_low` | `101fc85953a8…` | 2 | 0.14721 |
+| Final norm gain starts at ln(vocabulary) / sqrt(width) = 0.375, not 1.0 (same file as above), init seed 3 (seed-3 reference 0.14393) | `rules/final_norm_gain_low` | `101fc85953a8…` | 3 | 0.14370 |
 | One fixed, even draw (no random numbers); same norms and distribution as the reference | `rules/fixed_even_draw` | `c7ee1500c9cf…` | 0 | 0.14514 |
 | One fixed, even draw (no random numbers); same norms and distribution as the reference (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/fixed_even_draw` | `c7ee1500c9cf…` | 1 | 0.14463 |
 | Sliding key and value taps 0.20 to 0.40 of the reference, relative-position scale up | `rules/sliding_taps_small_position_first` | `a477cb0bc692…` | 0 | 0.14627 |
@@ -215,6 +217,12 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Query, key and attention-gate matrices start with two singular-value levels (a quarter high, the rest at 0.2 of the mean), norm kept (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/query_key_gate_two_level_spectrum` | `4eb8e02df3f6…` | 1 | 0.14525 |
 | Sliding-layer `o_proj` 32 times smaller; its norm stays fixed in training, so sliding attention stays quiet for the whole run | `rules/sliding_o_proj_32nd` | `4a022da38fc8…` | 0 | 0.14239 |
 | Sliding-layer `o_proj` 32 times smaller; its norm stays fixed in training, so sliding attention stays quiet for the whole run (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_o_proj_32nd` | `4a022da38fc8…` | 1 | 0.14211 |
+| Final norm gain starts at half of that value, 0.188 | `rules/final_norm_gain_half_low` | `e5292df4125f…` | 0 | 0.14481 |
+| Final norm gain starts at half of that value, 0.188 (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/final_norm_gain_half_low` | `e5292df4125f…` | 1 | 0.14283 |
+| Sliding `post_attn_scale` 0.5 and final norm gain 0.375 together | `rules/sap_final_norm_gain_low` | `72bf2ccbea26…` | 0 | 0.14286 |
+| Sliding `post_attn_scale` 0.5 and final norm gain 0.375 together (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_final_norm_gain_low` | `72bf2ccbea26…` | 1 | 0.14282 |
+| Sliding value taps equal in size, the three past tokens with negative sign (norm kept), sliding `post_attn_scale` halved | `rules/sliding_v_three_negative_taps_half` | `e60250783bff…` | 0 | 0.14300 |
+| Sliding value taps equal in size, the three past tokens with negative sign (norm kept), sliding `post_attn_scale` halved (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_v_three_negative_taps_half` | `e60250783bff…` | 1 | 0.14265 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
 
