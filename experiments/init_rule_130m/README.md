@@ -156,6 +156,8 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Disjoint channel writes (same file as above), init seed 3 (seed-3 reference 0.14393, one run) | `rules/sap_disjoint_writes` | `4ae18a28ac7f…` | 3 | 0.14387 |
 | Reference (same file as above), init seed 4 | `rules/reference` | `108005e1de7a…` | 4 | 0.14530 |
 | Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 4 (seed-4 reference 0.14530, one run) | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 4 | 0.14203 |
+| Reference (same file as above), init seed 5 | `rules/reference` | `108005e1de7a…` | 5 | 0.14418 |
+| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 5 (seed-5 reference 0.14418, one run) | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 5 | 0.14128 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
