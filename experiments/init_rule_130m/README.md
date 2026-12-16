@@ -20,7 +20,7 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 
 ## Rules
 
-Three rule files (`combo_embed_qk_selfmatch`, `combo_postmlp_dyn_sconv`, `sliding_v_neg_ov`) had internal run numbers trimmed from their comments after scoring. The code is unchanged, and the table gives the sha256 of the file as published.
+Four rule files (`combo_embed_qk_selfmatch`, `combo_postmlp_dyn_sconv`, `sliding_v_neg_ov`, `embed_ratio130`) had internal run numbers or names trimmed from their comments after scoring. The code is unchanged, and the table gives the sha256 of the file as published.
 
 | Rule | Path | init.py sha256 | Init seed | Dev AgenticBPB |
 |---|---|---|---:|---:|
@@ -67,6 +67,18 @@ Three rule files (`combo_embed_qk_selfmatch`, `combo_postmlp_dyn_sconv`, `slidin
 | sliding-layer `post_mlp_sconv`: DC-null white-noise filter | `rules/sliding_post_mlp_sconv_dcnull` | `985b74f91063…` | 0 | 0.16851 |
 | `gate_proj` scaled so std(gate) = mlp_gate_softcap | `rules/gate_unit_softcap` | `00071060986b…` | 0 | 0.16625 |
 | sliding-layer `o_proj`: GQA sibling heads set to +Vᵀ and −Vᵀ (norm kept) | `rules/sliding_ov_dipole` | `e74dc9472db1…` | 0 | 0.16652 |
+| Reference rule (same file as above), rerun | `rules/reference` | `108005e1de7a…` | 0 | 0.16782 |
+| Reference rule (same file as above), rerun | `rules/reference` | `108005e1de7a…` | 0 | 0.16501 |
+| Reference rule (same file as above), rerun | `rules/reference` | `108005e1de7a…` | 0 | 0.17225 |
+| Reference rule (same file as above), init seed 1 | `rules/reference` | `108005e1de7a…` | 1 | 0.17554 |
+| Embedding rule (`embed_std_half`), init seed 1 | `rules/embed_std_half` | `c41dc89d7c4d…` | 1 | 0.16819 |
+| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), rerun | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 0 | 0.16346 |
+| Reference (same file as above), init seed 1 | `rules/reference` | `108005e1de7a…` | 1 | 0.17598 |
+| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 1 | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 1 | 0.16305 |
+| Reference (same file as above), init seed 2 | `rules/reference` | `108005e1de7a…` | 2 | 0.16956 |
+| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 2 | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 2 | 0.16352 |
+| Reference (same file as above), init seed 3 | `rules/reference` | `108005e1de7a…` | 3 | 0.16877 |
+| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 3 | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 3 | 0.16249 |
 
 From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs at init seed 0):
 
@@ -158,16 +170,38 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 4 (seed-4 reference 0.14530, one run) | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 4 | 0.14203 |
 | Reference (same file as above), init seed 5 | `rules/reference` | `108005e1de7a…` | 5 | 0.14418 |
 | Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 5 (seed-5 reference 0.14418, one run) | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 5 | 0.14128 |
-| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), rerun at 130m | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 0 | 0.16346 |
-| Reference (same file as above), init seed 1 at 130m | `rules/reference` | `108005e1de7a…` | 1 | 0.17598 |
-| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 1 at 130m | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 1 | 0.16305 |
-| Reference (same file as above), init seed 2 at 130m | `rules/reference` | `108005e1de7a…` | 2 | 0.16956 |
-| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 2 at 130m | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 2 | 0.16352 |
-| Reference (same file as above), init seed 3 at 130m | `rules/reference` | `108005e1de7a…` | 3 | 0.16877 |
-| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 3 at 130m | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 3 | 0.16249 |
+| Reference rule (same file as above), at 300m | `rules/reference` | `108005e1de7a…` | 0 | 0.14656 |
+| Reference rule (same file as above), rerun | `rules/reference` | `108005e1de7a…` | 0 | 0.14559 |
+| Reference rule (same file as above), rerun | `rules/reference` | `108005e1de7a…` | 0 | 0.14578 |
+| Reference rule (same file as above), init seed 1 | `rules/reference` | `108005e1de7a…` | 1 | 0.14455 |
+| Reference rule (same file as above), init seed 2 | `rules/reference` | `108005e1de7a…` | 2 | 0.14548 |
+| `post_mlp_scale_parity` plus `qk_selfmatch_one_head` (two files) (same file as above), at 300m | `rules/m01_pms_qk` | `80153ae24300…` | 0 | 0.14277 |
+| One query head per KV group blended 45° toward its key (norms kept) (same file as above), at 300m | `rules/qk_selfmatch_one_head` | `93c4148924e7…` | 0 | 0.14281 |
+| One query head per KV group blended 45° toward its key (norms kept) (same file as above), rerun | `rules/qk_selfmatch_one_head` | `93c4148924e7…` | 0 | 0.14293 |
+| `down_proj` × attn_out_scale_init / mlp_out_scale_init (×4; same function as post_mlp parity) (same file as above), at 300m | `rules/down_proj_parity` | `c1a46b358e42…` | 0 | 0.14332 |
+| `post_mlp_scale` = `attn_out_scale_init` (0.5 → 2.0) (same file as above), at 300m | `rules/post_mlp_scale_parity` | `40dc4ee20706…` | 0 | 0.14394 |
+| `post_mlp_scale` = `attn_out_scale_init` (0.5 → 2.0) (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/post_mlp_scale_parity` | `40dc4ee20706…` | 1 | 0.14314 |
+| `post_attention_layernorm` × √(attn_out_scale_init / mlp_out_scale_init) (×2) (same file as above), at 300m | `rules/paln_quad_parity` | `a12ca72cf961…` | 0 | 0.14518 |
+| `k_sconv_proj` and `v_sconv_proj` radius ×`sconv_init_std` on full-attention layers (same file as above), at 300m | `rules/dyn_sconv_std` | `9bc5a1ad163d…` | 0 | 0.14601 |
+| Embedding std 0.5/√D, the reference draw rescaled (same file as above), at 300m | `rules/embed_rescale_half` | `15084c99719d…` | 0 | 0.14904 |
+| `up_proj`: each row made orthogonal to its gate row, row norms kept, signs balanced across rows (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/up_gate_signbal` | `ed5fefda9976…` | 1 | 0.14370 |
+| MLP `down_proj` tilted toward the next layer's key subspace (norm kept) (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/down_next_k_subspace` | `6b9e0e37db6d…` | 1 | 0.14392 |
+| Embedding draw times 0.5√512 at every width | `rules/embed_ratio130` | `eb629553b012…` | 0 | 0.14904 |
+| Embedding draw times 0.25√512 at every width | `rules/embed_ratio130_half` | `4f4ed827092d…` | 0 | 0.15274 |
 
-The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
-The embedding rule also ran at init seed 1 (0.16819).
+Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0):
+
+| Rule | Directory | init.py sha256 | Init seed | 520m Dev AgenticBPB |
+| --- | --- | --- | --- | --- |
+| Reference rule (same file as above), at 520m | `rules/reference` | `108005e1de7a…` | 0 | 0.13177 |
+| Reference rule (same file as above), rerun | `rules/reference` | `108005e1de7a…` | 0 | 0.13165 |
+| One query head per KV group blended 45° toward its key (norms kept) (same file as above), at 520m | `rules/qk_selfmatch_one_head` | `93c4148924e7…` | 0 | 0.13041 |
+| sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), at 520m | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 0 | 0.12883 |
+| sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 1 | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 1 | 0.12878 |
+| Sliding attention and MLP branches write disjoint residual channels at equal RMS gain (same file as above), at 520m | `rules/sap_disjoint_writes` | `4ae18a28ac7f…` | 0 | 0.12901 |
+| Full-attention `k_proj` blended toward the sum of its group's query matrices (group norm kept) (same file as above), at 520m | `rules/full_k_sibling_consensus` | `eaad149c89e2…` | 0 | 0.12979 |
+
+At 130m the reference is the mean of its runs: 0.16855 at init seed 0 (4 runs) and 0.17576 at init seed 1 (2 runs).
 Lower Dev AgenticBPB is better.
 
 ## How a run is judged
