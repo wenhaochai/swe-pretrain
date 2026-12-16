@@ -158,6 +158,13 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 4 (seed-4 reference 0.14530, one run) | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 4 | 0.14203 |
 | Reference (same file as above), init seed 5 | `rules/reference` | `108005e1de7a…` | 5 | 0.14418 |
 | Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 5 (seed-5 reference 0.14418, one run) | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 5 | 0.14128 |
+| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), rerun at 130m | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 0 | 0.16346 |
+| Reference (same file as above), init seed 1 at 130m | `rules/reference` | `108005e1de7a…` | 1 | 0.17598 |
+| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 1 at 130m | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 1 | 0.16305 |
+| Reference (same file as above), init seed 2 at 130m | `rules/reference` | `108005e1de7a…` | 2 | 0.16956 |
+| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 2 at 130m | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 2 | 0.16352 |
+| Reference (same file as above), init seed 3 at 130m | `rules/reference` | `108005e1de7a…` | 3 | 0.16877 |
+| Sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 3 at 130m | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 3 | 0.16249 |
 
 The reference rule also ran a second time at init seed 0 (0.16782) and once at init seed 1 (0.17554).
 The embedding rule also ran at init seed 1 (0.16819).
