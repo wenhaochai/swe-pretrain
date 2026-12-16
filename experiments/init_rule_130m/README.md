@@ -189,12 +189,13 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Embedding draw times 0.5√512 at every width | `rules/embed_ratio130` | `eb629553b012…` | 0 | 0.14904 |
 | Embedding draw times 0.25√512 at every width | `rules/embed_ratio130_half` | `4f4ed827092d…` | 0 | 0.15274 |
 
-Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0):
+Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
 
 | Rule | Directory | init.py sha256 | Init seed | 520m Dev AgenticBPB |
 | --- | --- | --- | --- | --- |
 | Reference rule (same file as above), at 520m | `rules/reference` | `108005e1de7a…` | 0 | 0.13177 |
 | Reference rule (same file as above), rerun | `rules/reference` | `108005e1de7a…` | 0 | 0.13165 |
+| Reference rule (same file as above), init seed 1 | `rules/reference` | `108005e1de7a…` | 1 | 0.12911 |
 | One query head per KV group blended 45° toward its key (norms kept) (same file as above), at 520m | `rules/qk_selfmatch_one_head` | `93c4148924e7…` | 0 | 0.13041 |
 | sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), at 520m | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 0 | 0.12883 |
 | sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 1 | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 1 | 0.12878 |
