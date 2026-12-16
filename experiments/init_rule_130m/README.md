@@ -203,6 +203,14 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Sliding value taps equal in size with alternating signs (norm kept), sliding `post_attn_scale` halved (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_v_alternating_taps_half` | `b3a63eb0b856…` | 1 | 0.14363 |
 | Sliding-layer `post_attn_scale` = 0.25 (half of sap) | `rules/sap_quarter` | `7343532bfa45…` | 0 | 0.14219 |
 | Sliding-layer `post_attn_scale` = 0.25 (half of sap) (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_quarter` | `7343532bfa45…` | 1 | 0.14278 |
+| Final norm gain starts at ln(vocabulary) / sqrt(width) = 0.375, not 1.0 | `rules/final_norm_gain_low` | `101fc85953a8…` | 0 | 0.14345 |
+| Final norm gain starts at ln(vocabulary) / sqrt(width) = 0.375, not 1.0 (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/final_norm_gain_low` | `101fc85953a8…` | 1 | 0.14255 |
+| One fixed, even draw (no random numbers); same norms and distribution as the reference | `rules/fixed_even_draw` | `c7ee1500c9cf…` | 0 | 0.14514 |
+| One fixed, even draw (no random numbers); same norms and distribution as the reference (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/fixed_even_draw` | `c7ee1500c9cf…` | 1 | 0.14463 |
+| Sliding key and value taps 0.20 to 0.40 of the reference, relative-position scale up | `rules/sliding_taps_small_position_first` | `a477cb0bc692…` | 0 | 0.14627 |
+| Sliding key and value taps 0.20 to 0.40 of the reference, relative-position scale up (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_taps_small_position_first` | `a477cb0bc692…` | 1 | 0.14413 |
+| Sliding relative positions start on lag 1, 2-3 or 4-7 by layer, read by two opposite sibling heads | `rules/sliding_lag_bands_by_layer` | `94e68d1d628d…` | 0 | 0.14624 |
+| Sliding relative positions start on lag 1, 2-3 or 4-7 by layer, read by two opposite sibling heads (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_lag_bands_by_layer` | `94e68d1d628d…` | 1 | 0.14501 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
 
