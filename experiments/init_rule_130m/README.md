@@ -211,6 +211,10 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Sliding key and value taps 0.20 to 0.40 of the reference, relative-position scale up (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_taps_small_position_first` | `a477cb0bc692…` | 1 | 0.14413 |
 | Sliding relative positions start on lag 1, 2-3 or 4-7 by layer, read by two opposite sibling heads | `rules/sliding_lag_bands_by_layer` | `94e68d1d628d…` | 0 | 0.14624 |
 | Sliding relative positions start on lag 1, 2-3 or 4-7 by layer, read by two opposite sibling heads (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_lag_bands_by_layer` | `94e68d1d628d…` | 1 | 0.14501 |
+| Query, key and attention-gate matrices start with two singular-value levels (a quarter high, the rest at 0.2 of the mean), norm kept | `rules/query_key_gate_two_level_spectrum` | `4eb8e02df3f6…` | 0 | 0.15332 |
+| Query, key and attention-gate matrices start with two singular-value levels (a quarter high, the rest at 0.2 of the mean), norm kept (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/query_key_gate_two_level_spectrum` | `4eb8e02df3f6…` | 1 | 0.14525 |
+| Sliding-layer `o_proj` 32 times smaller; its norm stays fixed in training, so sliding attention stays quiet for the whole run | `rules/sliding_o_proj_32nd` | `4a022da38fc8…` | 0 | 0.14239 |
+| Sliding-layer `o_proj` 32 times smaller; its norm stays fixed in training, so sliding attention stays quiet for the whole run (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_o_proj_32nd` | `4a022da38fc8…` | 1 | 0.14211 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
 
