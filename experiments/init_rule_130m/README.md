@@ -197,6 +197,12 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Sliding-layer `post_attn_scale` / 16 and `o_proj` × 16 (the reference function at step 0, with a scale that moves faster), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_ref_fast_k16` | `20c7082f850a…` | 1 | 0.14340 |
 | Sliding-layer `post_attn_scale` / 16 and `o_proj` × 16 (the reference function at step 0, with a scale that moves faster) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_ref_fast_k16` | `20c7082f850a…` | 2 | 0.14487 |
 | Sliding-layer `post_attn_scale` / 16 and `o_proj` × 16 (the reference function at step 0, with a scale that moves faster) (same file as above), init seed 3 (seed-3 reference 0.14393) | `rules/sliding_ref_fast_k16` | `20c7082f850a…` | 3 | 0.14617 |
+| Sliding value taps equal (an average of 4 tokens, norm kept), sliding `post_attn_scale` halved | `rules/sliding_v_box_taps_half` | `bdd31812467d…` | 0 | 0.14325 |
+| Sliding value taps equal (an average of 4 tokens, norm kept), sliding `post_attn_scale` halved (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_v_box_taps_half` | `bdd31812467d…` | 1 | 0.14280 |
+| Sliding value taps equal in size with alternating signs (norm kept), sliding `post_attn_scale` halved | `rules/sliding_v_alternating_taps_half` | `b3a63eb0b856…` | 0 | 0.14504 |
+| Sliding value taps equal in size with alternating signs (norm kept), sliding `post_attn_scale` halved (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_v_alternating_taps_half` | `b3a63eb0b856…` | 1 | 0.14363 |
+| Sliding-layer `post_attn_scale` = 0.25 (half of sap) | `rules/sap_quarter` | `7343532bfa45…` | 0 | 0.14219 |
+| Sliding-layer `post_attn_scale` = 0.25 (half of sap) (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_quarter` | `7343532bfa45…` | 1 | 0.14278 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
 
