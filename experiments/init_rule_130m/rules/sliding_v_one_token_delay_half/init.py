@@ -1,0 +1,16 @@
+"""Value filter of the sliding layers starts as a pure delay of one token, (0, 1, 0, 0), keeping each channel's filter norm; post_attn_scale is halved.
+"""
+import math
+
+
+def init_weights(model, cfg, seed):
+    del seed
+    for layer in model.layers:
+        if layer.is_sliding:
+            w = layer.v_sconv
+            w[0].add_(1.0)
+            norm = w.norm(dim=0)
+            w.zero_()
+            w[1].copy_(norm)
+            w[0].sub_(1.0)
+            layer.post_attn_scale.div_(math.sqrt(w.shape[0]))

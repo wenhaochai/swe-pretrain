@@ -229,6 +229,14 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Sliding `post_attn_scale` 0.5 and `down_proj` of the same layers ×1/4, so attention and MLP keep the reference ratio (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_and_mlp_quarter` | `bfd2331c56ca…` | 2 | 0.14398 |
 | `o_proj` of the sliding layers ×1/1024, pinned for the whole run, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_o_proj_1024th` | `b1902f687d16…` | 1 | 0.14613 |
 | `o_proj` of the sliding layers ×1/1024, pinned for the whole run (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_o_proj_1024th` | `b1902f687d16…` | 2 | 0.14616 |
+| MLP `down_proj` ×1/8 in every layer, pinned for the whole run, init seed 1 (seed-1 reference 0.14455) | `rules/mlp_down_proj_8th` | `56790bda302a…` | 1 | 0.14624 |
+| MLP `down_proj` ×1/8 in every layer, pinned for the whole run (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/mlp_down_proj_8th` | `56790bda302a…` | 2 | 0.14668 |
+| `post_attn_scale` 0.5 on the first 5 of the 10 sliding layers only, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_attn_parity_first_half` | `bc72b8f7fb14…` | 1 | 0.14312 |
+| `post_attn_scale` 0.5 on the first 5 of the 10 sliding layers only (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_parity_first_half` | `bc72b8f7fb14…` | 2 | 0.14473 |
+| `post_attn_scale` 0.5 on the last 5 of the 10 sliding layers only, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_attn_parity_last_half` | `4821209f4ce6…` | 1 | 0.14190 |
+| `post_attn_scale` 0.5 on the last 5 of the 10 sliding layers only (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_parity_last_half` | `4821209f4ce6…` | 2 | 0.14310 |
+| Sliding layers: value filter starts as a pure one-token delay (norm of each channel kept), `post_attn_scale` 1.0, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_v_one_token_delay_half` | `8a85c5ee417c…` | 1 | 0.14163 |
+| Sliding layers: value filter starts as a pure one-token delay (norm of each channel kept), `post_attn_scale` 1.0 (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_v_one_token_delay_half` | `8a85c5ee417c…` | 2 | 0.14055 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
 
