@@ -122,7 +122,7 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Full attention: one sibling query head rotated toward its key and one away (bipolar readers, norms kept) | `rules/full_bipolar_siblings` | `c93adf8b09a4…` | 0 | 0.14230 |
 | q-k self-match on full-attention layers only | `rules/qk_selfmatch_full_only` | `520fa99a62c9…` | 0 | 0.14385 |
 | Lag impulse plus a second signed lag choice (offsets 2, 3) at sliding chunk entries | `rules/lag_chunk_entry_switch` | `73f6fae9039f…` | 0 | 0.14354 |
-| Merge m06b (same files as above), init seed 1 (seed-1 reference 0.14455) | `rules/m06b_sap_olsson` | `c816068189bf…` | 1 | 0.14342 |
+| Merge: sliding post_attn_scale parity plus pre-full `v_proj` Olsson half-KV (`parts.py`) (same files as above), init seed 1 (seed-1 reference 0.14455) | `rules/m06b_sap_olsson` | `c816068189bf…` | 1 | 0.14342 |
 | Sliding attention branch and MLP write disjoint channels (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_disjoint_writes` | `4ae18a28ac7f…` | 1 | 0.14232 |
 | sap's step-0 function one log step further along the gauge: sliding `o_proj` radius x4, sliding `post_attn_scale` 1/8 | `rules/sap_gauge_o4` | `239d25f2eb41…` | 0 | 0.14298 |
 | Full-attention `k_proj` blended toward the sum of its group's query matrices (group norm kept) | `rules/full_k_sibling_consensus` | `eaad149c89e2…` | 0 | 0.14200 |
@@ -257,8 +257,8 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | `gate_proj` about ×2 in all layers (activation power of a louder MLP, through the gate only) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/gate_proj_x2` | `57ce8cfc707c…` | 2 | 0.14317 |
 | Sliding `post_attn_scale` 0.5 and sliding `gate_proj` ×1/8, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_attn_parity_gate_eighth` | `28a2ebae227d…` | 1 | 0.14364 |
 | Sliding `post_attn_scale` 0.5 and sliding `gate_proj` ×1/8 (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_parity_gate_eighth` | `28a2ebae227d…` | 2 | 0.14394 |
-| `o_proj` of layer l times 1/sqrt(l), other matrices unchanged, init seed 1 (seed-1 reference 0.14455) | `rules/o_proj_depth_scaled` | `0aaf425806b4…` | 1 | 0.14506 |
-| `o_proj` of layer l times 1/sqrt(l), other matrices unchanged (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/o_proj_depth_scaled` | `0aaf425806b4…` | 2 | 0.14254 |
+| `o_proj` of every layer l times 1/sqrt(l), layers counted from 1, other matrices unchanged, init seed 1 (seed-1 reference 0.14455) | `rules/o_proj_depth_scaled` | `0aaf425806b4…` | 1 | 0.14506 |
+| `o_proj` of every layer l times 1/sqrt(l), layers counted from 1, other matrices unchanged (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/o_proj_depth_scaled` | `0aaf425806b4…` | 2 | 0.14254 |
 | sap at half strength (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sap_half_strength` | `d3976c3549d0…` | 2 | 0.14225 |
 | sap at half strength (same file as above), init seed 3 (seed-3 reference 0.14393) | `rules/sap_half_strength` | `d3976c3549d0…` | 3 | 0.14757 |
 | Full-attention layers (3 and 9): `o_proj` ×4, init seed 1 (seed-1 reference 0.14455) | `rules/full_o_proj_x4` | `d5011702515f…` | 1 | 0.14222 |
@@ -307,8 +307,8 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Disjoint writes split by common-mode share (same file as above), init seed 3 (seed-3 reference 0.14393) | `rules/selective_complementary_writes` | `27730d133762…` | 3 | 0.14222 |
 | Sliding layers: `post_attn_scale` 0.5, value filter starts as a pure one-token delay (norm of each channel kept), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_quarter_v_one_token_delay` | `f201a16b876c…` | 1 | 0.14200 |
 | Sliding layers: `post_attn_scale` 0.5, value filter starts as a pure one-token delay (norm of each channel kept) (same file as above), init seed 3 (seed-3 reference 0.14393) | `rules/sliding_quarter_v_one_token_delay` | `f201a16b876c…` | 3 | 0.14373 |
-| DS-Init (Zhang et al. 2019): every weight matrix of layer l times 1/sqrt(l), init seed 1 (seed-1 reference 0.14455) | `rules/ds_init_all_matrices` | `4535c341b73d…` | 1 | 0.15579 |
-| DS-Init (Zhang et al. 2019): every weight matrix of layer l times 1/sqrt(l) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/ds_init_all_matrices` | `4535c341b73d…` | 2 | 0.15404 |
+| DS-Init (Zhang et al. 2019): every weight matrix of layer l times 1/sqrt(l), layers counted from 1, init seed 1 (seed-1 reference 0.14455) | `rules/ds_init_all_matrices` | `4535c341b73d…` | 1 | 0.15579 |
+| DS-Init (Zhang et al. 2019): every weight matrix of layer l times 1/sqrt(l), layers counted from 1 (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/ds_init_all_matrices` | `4535c341b73d…` | 2 | 0.15404 |
 | GPT-2 residual scaling (Radford et al. 2019): `o_proj` and `down_proj` of every layer times 1/sqrt(24), init seed 1 (seed-1 reference 0.14455) | `rules/gpt2_residual_scaling` | `ff4dca184046…` | 1 | 0.14415 |
 | GPT-2 residual scaling (Radford et al. 2019): `o_proj` and `down_proj` of every layer times 1/sqrt(24) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/gpt2_residual_scaling` | `ff4dca184046…` | 2 | 0.14478 |
 | `o_proj` ×1/4 in layers 6 to 8 only (the second group of layers that has only sliding layers), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_o_proj_quarter_layers_6_to_8` | `bcb8fcba3eff…` | 1 | 0.14463 |
@@ -317,6 +317,10 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | `post_attn_scale` of the sliding layers 4.0 (attention to MLP start ratio 8) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_ratio_8` | `43869ffd93ce…` | 2 | 0.14425 |
 | Sliding-layer `o_proj` 32 times smaller; its norm stays fixed in training, so sliding attention stays quiet for the whole run (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_o_proj_32nd` | `4a022da38fc8…` | 2 | 0.14218 |
 | Sliding-layer `o_proj` 32 times smaller; its norm stays fixed in training, so sliding attention stays quiet for the whole run (same file as above), init seed 3 (seed-3 reference 0.14393) | `rules/sliding_o_proj_32nd` | `4a022da38fc8…` | 3 | 0.14140 |
+| `down_proj` of the two full-attention layers 4 times larger, init seed 1 (seed-1 reference 0.14455) | `rules/full_down_proj_x4` | `866432f572b9…` | 1 | 0.14716 |
+| `down_proj` of the two full-attention layers 4 times larger (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/full_down_proj_x4` | `866432f572b9…` | 2 | 0.14335 |
+| Sliding-layer `q_proj` times 1.75 and `k_proj` times 3.91, both just below the norm clip, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_qk_below_clip` | `cbe63812c1ed…` | 1 | 0.14446 |
+| Sliding-layer `q_proj` times 1.75 and `k_proj` times 3.91, both just below the norm clip (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_qk_below_clip` | `cbe63812c1ed…` | 2 | 0.14575 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911, 0.13126 and 0.12968 at init seeds 1, 2 and 3):
 
