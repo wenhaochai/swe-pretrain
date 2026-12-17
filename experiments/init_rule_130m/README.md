@@ -251,6 +251,16 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | `o_proj` ×1/4 in the two layer groups that have only sliding layers (0 to 2, 6 to 8) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_o_proj_quarter_pure_chunks` | `acb45d26285f…` | 2 | 0.14238 |
 | Sliding `post_attn_scale` 0.5 and final norm gain 2.0, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_attn_parity_final_gain_2` | `0cbe032683b1…` | 1 | 0.14210 |
 | Sliding `post_attn_scale` 0.5 and final norm gain 2.0 (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_parity_final_gain_2` | `0cbe032683b1…` | 2 | 0.14247 |
+| Full layers: each key matrix turned toward the sum of its query matrices; `up_proj` ×2 in all layers, init seed 1 (seed-1 reference 0.14455) | `rules/key_consensus_up_proj_x2` | `51040c6af3b2…` | 1 | 0.14181 |
+| Full layers: each key matrix turned toward the sum of its query matrices; `up_proj` ×2 in all layers (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/key_consensus_up_proj_x2` | `51040c6af3b2…` | 2 | 0.14416 |
+| `gate_proj` about ×2 in all layers (activation power of a louder MLP, through the gate only), init seed 1 (seed-1 reference 0.14455) | `rules/gate_proj_x2` | `57ce8cfc707c…` | 1 | 0.14380 |
+| `gate_proj` about ×2 in all layers (activation power of a louder MLP, through the gate only) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/gate_proj_x2` | `57ce8cfc707c…` | 2 | 0.14317 |
+| Sliding `post_attn_scale` 0.5 and sliding `gate_proj` ×1/8, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_attn_parity_gate_eighth` | `28a2ebae227d…` | 1 | 0.14364 |
+| Sliding `post_attn_scale` 0.5 and sliding `gate_proj` ×1/8 (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_parity_gate_eighth` | `28a2ebae227d…` | 2 | 0.14394 |
+| `o_proj` of layer l times 1/sqrt(l), other matrices unchanged, init seed 1 (seed-1 reference 0.14455) | `rules/o_proj_depth_scaled` | `0aaf425806b4…` | 1 | 0.14506 |
+| `o_proj` of layer l times 1/sqrt(l), other matrices unchanged (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/o_proj_depth_scaled` | `0aaf425806b4…` | 2 | 0.14254 |
+| sap at half strength (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sap_half_strength` | `660cc7267513…` | 2 | 0.14225 |
+| sap at half strength (same file as above), init seed 3 (seed-3 reference 0.14393) | `rules/sap_half_strength` | `660cc7267513…` | 3 | 0.14757 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
 
