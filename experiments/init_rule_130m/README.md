@@ -314,16 +314,20 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | `o_proj` ×1/4 in layers 6 to 8 only (the second group of layers that has only sliding layers), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_o_proj_quarter_layers_6_to_8` | `bcb8fcba3eff…` | 1 | 0.14463 |
 | `o_proj` ×1/4 in layers 6 to 8 only (the second group of layers that has only sliding layers) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_o_proj_quarter_layers_6_to_8` | `bcb8fcba3eff…` | 2 | 0.14120 |
 
-Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
+Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911, 0.13126 and 0.12968 at init seeds 1, 2 and 3):
 
 | Rule | Directory | init.py sha256 | Init seed | 520m Dev AgenticBPB |
 | --- | --- | --- | --- | --- |
 | Reference rule (same file as above), at 520m | `rules/reference` | `108005e1de7a…` | 0 | 0.13177 |
 | Reference rule (same file as above), rerun | `rules/reference` | `108005e1de7a…` | 0 | 0.13165 |
 | Reference rule (same file as above), init seed 1 | `rules/reference` | `108005e1de7a…` | 1 | 0.12911 |
+| Reference rule (same file as above), init seed 2 | `rules/reference` | `108005e1de7a…` | 2 | 0.13126 |
+| Reference rule (same file as above), init seed 3 | `rules/reference` | `108005e1de7a…` | 3 | 0.12968 |
 | One query head per KV group blended 45° toward its key (norms kept) (same file as above), at 520m | `rules/qk_selfmatch_one_head` | `93c4148924e7…` | 0 | 0.13041 |
 | sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), at 520m | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 0 | 0.12883 |
 | sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 1 | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 1 | 0.12878 |
+| sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 2 | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 2 | 0.12731 |
+| sliding-layer `post_attn_scale` = mlp_out_scale_init (same file as above), init seed 3 | `rules/sliding_attn_scale_parity` | `4f445ddbf3f9…` | 3 | 0.12738 |
 | Sliding attention and MLP branches write disjoint residual channels at equal RMS gain (same file as above), at 520m | `rules/sap_disjoint_writes` | `4ae18a28ac7f…` | 0 | 0.12901 |
 | Full-attention `k_proj` blended toward the sum of its group's query matrices (group norm kept) (same file as above), at 520m | `rules/full_k_sibling_consensus` | `eaad149c89e2…` | 0 | 0.12979 |
 
