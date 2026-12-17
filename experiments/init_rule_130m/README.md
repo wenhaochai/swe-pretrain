@@ -237,6 +237,14 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | `post_attn_scale` 0.5 on the last 5 of the 10 sliding layers only (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_parity_last_half` | `4821209f4ce6…` | 2 | 0.14310 |
 | Sliding layers: value filter starts as a pure one-token delay (norm of each channel kept), `post_attn_scale` 1.0, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_v_one_token_delay_half` | `8a85c5ee417c…` | 1 | 0.14163 |
 | Sliding layers: value filter starts as a pure one-token delay (norm of each channel kept), `post_attn_scale` 1.0 (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_v_one_token_delay_half` | `8a85c5ee417c…` | 2 | 0.14055 |
+| Planted three-gram copy circuit in layers 0 to 3 (norms and spectra kept), init seed 1 (seed-1 reference 0.14455) | `rules/bcic_three_gram_circuit` | `4267bc9a1968…` | 1 | 0.14637 |
+| Planted three-gram copy circuit in layers 0 to 3 (norms and spectra kept) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/bcic_three_gram_circuit` | `4267bc9a1968…` | 2 | 0.14688 |
+| Post-MLP filter of the sliding layers ×4, attention untouched, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_mlp_filter_x4` | `1663ce360683…` | 1 | 0.14430 |
+| Post-MLP filter of the sliding layers ×4, attention untouched (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_mlp_filter_x4` | `1663ce360683…` | 2 | 0.14360 |
+| `post_attn_scale` of the sliding layers 1.7 (attention to MLP start ratio 3.4), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_attn_ratio_3p4` | `67277b46aef7…` | 1 | 0.14475 |
+| `post_attn_scale` of the sliding layers 1.7 (attention to MLP start ratio 3.4) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_ratio_3p4` | `67277b46aef7…` | 2 | 0.14443 |
+| `post_attn_scale` of the sliding layers 1.4 (attention to MLP start ratio 2.8), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_attn_ratio_2p8` | `812b6ebe3ca5…` | 1 | 0.14379 |
+| `post_attn_scale` of the sliding layers 1.4 (attention to MLP start ratio 2.8) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_ratio_2p8` | `812b6ebe3ca5…` | 2 | 0.14417 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
 
