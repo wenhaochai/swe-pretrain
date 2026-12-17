@@ -313,6 +313,8 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | GPT-2 residual scaling (Radford et al. 2019): `o_proj` and `down_proj` of every layer times 1/sqrt(24) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/gpt2_residual_scaling` | `ff4dca184046…` | 2 | 0.14478 |
 | `o_proj` ×1/4 in layers 6 to 8 only (the second group of layers that has only sliding layers), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_o_proj_quarter_layers_6_to_8` | `bcb8fcba3eff…` | 1 | 0.14463 |
 | `o_proj` ×1/4 in layers 6 to 8 only (the second group of layers that has only sliding layers) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_o_proj_quarter_layers_6_to_8` | `bcb8fcba3eff…` | 2 | 0.14120 |
+| `post_attn_scale` of the sliding layers 4.0 (attention to MLP start ratio 8), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_attn_ratio_8` | `43869ffd93ce…` | 1 | 0.14594 |
+| `post_attn_scale` of the sliding layers 4.0 (attention to MLP start ratio 8) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_ratio_8` | `43869ffd93ce…` | 2 | 0.14425 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911, 0.13126 and 0.12968 at init seeds 1, 2 and 3):
 
