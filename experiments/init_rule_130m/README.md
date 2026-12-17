@@ -20,7 +20,7 @@ The sha256 values in `FROZEN.json` therefore describe the files as they ran, not
 
 ## Rules
 
-Four rule files (`combo_embed_qk_selfmatch`, `combo_postmlp_dyn_sconv`, `sliding_v_neg_ov`, `embed_ratio130`) had internal run numbers or names trimmed from their comments after scoring. The code is unchanged, and the table gives the sha256 of the file as published.
+Nine rule files (`combo_embed_qk_selfmatch`, `combo_postmlp_dyn_sconv`, `sliding_v_neg_ov`, `embed_ratio130`, `bcic_three_gram_circuit`, `sliding_attn_ratio_3p4`, `sliding_attn_ratio_2p8`, `sliding_attn_parity_final_gain_2`, `sliding_down_proj_x32`) had internal names or numbers trimmed from their comments after scoring. The code is unchanged, and the table gives the sha256 of the file as published.
 
 | Rule | Path | init.py sha256 | Init seed | Dev AgenticBPB |
 |---|---|---|---:|---:|
@@ -301,6 +301,12 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Sliding-layer `post_attn_scale` 0.5; full-attention layers: `rel_scale` ×0.5, value input gain 1.32 / 0.5 by channel half, current-token key tap +1.5 (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_quarter_screen_abc` | `38d81c904d67…` | 2 | 0.14184 |
 | Sliding-layer `post_attn_scale` 0.5; full-attention layers: `rel_scale` ×0.5, value input gain 1.32 / 0.5 by channel half, current-token key tap +1.5, direct attention output ×2, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_quarter_screen_abcd` | `c237e84811a6…` | 1 | 0.14244 |
 | Sliding-layer `post_attn_scale` 0.5; full-attention layers: `rel_scale` ×0.5, value input gain 1.32 / 0.5 by channel half, current-token key tap +1.5, direct attention output ×2 (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_quarter_screen_abcd` | `c237e84811a6…` | 2 | 0.14209 |
+| Merge: full-attention K sibling consensus and disjoint writes (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/merge_full_k_disjoint` | `d48ebd441870…` | 1 | 0.14175 |
+| Merge: full-attention K sibling consensus and disjoint writes (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/merge_full_k_disjoint` | `d48ebd441870…` | 2 | 0.14122 |
+| Disjoint writes split by common-mode share (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/selective_complementary_writes` | `27730d133762…` | 2 | 0.14155 |
+| Disjoint writes split by common-mode share (same file as above), init seed 3 (seed-3 reference 0.14393) | `rules/selective_complementary_writes` | `27730d133762…` | 3 | 0.14222 |
+| Sliding layers: `post_attn_scale` 0.5, value filter starts as a pure one-token delay (norm of each channel kept), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_quarter_v_one_token_delay` | `f201a16b876c…` | 1 | 0.14200 |
+| Sliding layers: `post_attn_scale` 0.5, value filter starts as a pure one-token delay (norm of each channel kept) (same file as above), init seed 3 (seed-3 reference 0.14393) | `rules/sliding_quarter_v_one_token_delay` | `f201a16b876c…` | 3 | 0.14373 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
 
