@@ -245,6 +245,12 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | `post_attn_scale` of the sliding layers 1.7 (attention to MLP start ratio 3.4) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_ratio_3p4` | `67277b46aef7…` | 2 | 0.14443 |
 | `post_attn_scale` of the sliding layers 1.4 (attention to MLP start ratio 2.8), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_attn_ratio_2p8` | `812b6ebe3ca5…` | 1 | 0.14379 |
 | `post_attn_scale` of the sliding layers 1.4 (attention to MLP start ratio 2.8) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_ratio_2p8` | `812b6ebe3ca5…` | 2 | 0.14417 |
+| Sliding layers: value filter starts as a pure one-token delay (norm of each channel kept), `post_attn_scale` 1.0 (same file as above), init seed 3 (seed-3 reference 0.14393) | `rules/sliding_v_one_token_delay_half` | `8a85c5ee417c…` | 3 | 0.14630 |
+| Sliding layers: value filter starts as a pure one-token delay (norm of each channel kept), `post_attn_scale` 1.0 (same file as above), init seed 4 (seed-4 reference 0.14530) | `rules/sliding_v_one_token_delay_half` | `8a85c5ee417c…` | 4 | 0.14297 |
+| `o_proj` ×1/4 in the two layer groups that have only sliding layers (0 to 2, 6 to 8), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_o_proj_quarter_pure_chunks` | `acb45d26285f…` | 1 | 0.14220 |
+| `o_proj` ×1/4 in the two layer groups that have only sliding layers (0 to 2, 6 to 8) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_o_proj_quarter_pure_chunks` | `acb45d26285f…` | 2 | 0.14238 |
+| Sliding `post_attn_scale` 0.5 and final norm gain 2.0, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_attn_parity_final_gain_2` | `0cbe032683b1…` | 1 | 0.14210 |
+| Sliding `post_attn_scale` 0.5 and final norm gain 2.0 (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_parity_final_gain_2` | `0cbe032683b1…` | 2 | 0.14247 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
 
