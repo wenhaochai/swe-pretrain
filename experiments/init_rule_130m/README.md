@@ -321,6 +321,8 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | `down_proj` of the two full-attention layers 4 times larger (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/full_down_proj_x4` | `866432f572b9…` | 2 | 0.14335 |
 | Sliding-layer `q_proj` times 1.75 and `k_proj` times 3.91, both just below the norm clip, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_qk_below_clip` | `cbe63812c1ed…` | 1 | 0.14446 |
 | Sliding-layer `q_proj` times 1.75 and `k_proj` times 3.91, both just below the norm clip (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_qk_below_clip` | `cbe63812c1ed…` | 2 | 0.14575 |
+| Sliding-layer `o_proj` 32 times smaller; its norm stays fixed in training, so sliding attention stays quiet for the whole run (same file as above), init seed 4 (seed-4 reference 0.14530) | `rules/sliding_o_proj_32nd` | `4a022da38fc8…` | 4 | 0.14194 |
+| Sliding-layer `o_proj` 32 times smaller; its norm stays fixed in training, so sliding attention stays quiet for the whole run (same file as above), init seed 5 (seed-5 reference 0.14418) | `rules/sliding_o_proj_32nd` | `4a022da38fc8…` | 5 | 0.14143 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911, 0.13126 and 0.12968 at init seeds 1, 2 and 3):
 
