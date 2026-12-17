@@ -1,4 +1,4 @@
-"""exp01 (`k-sconv-comp`): Exact analytical short-conv variance compensation for `k_proj.weight`.
+"""Exact analytical short-conv variance compensation for `k_proj.weight`.
 
 Structural mechanism:
 - In Inkling 2 Mini, `q_proj` is followed by Adam gain `q_scale` (init 1.0) and `qk_l2_clip = 2 * sqrt(head_dim)`,

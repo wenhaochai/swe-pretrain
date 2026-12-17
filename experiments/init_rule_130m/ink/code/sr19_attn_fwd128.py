@@ -1,15 +1,15 @@
-"""sr-19 Area A2 (Part C): zero-spill SM90 Hopper Gluon forward band kernels for head_dim=128 (1.2B).
+"""Zero-spill SM90 Hopper Gluon forward band kernels for head_dim=128 (1.2B).
 
 Exact-math, exact-precision (`fp32` online softmax `m_i, l_i, acc`, `fp32` `t_smem`, `bf16` operand rounding matching
 `_band_fwd_v3` / `_band_fwd_gl2h_tf`, `torch.inference_mode()` safe) forward band-attention kernels (`op == "fwd"`,
 `HD == 128` only; `HD == 64`, `dq`, `dkv`, and `_far_*` are untouched):
 
-  1. `_fwd_sr19_tf_fast`          (`NW=4, BM=64, HP=1, BN=64`, 105.00 KiB -> 2 CTAs/SM, 0 B spill, cp.async)
-  2. `_fwd_sr19_tma_fast`         (`NW=4, BM=64, HP=1, BN=64`, 105.02 KiB -> 2 CTAs/SM, 0 B spill, Hopper 2D TMA)
-  3. `_fwd_sr19_gqa4_bm16_w4`     (`NW=4, BM=16, HP=4, BN=64`, 105.00 KiB -> 2 CTAs/SM, 0 B spill, GQA-4 cp.async)
-  4. `_fwd_sr19_tma_gqa4_bm16_w4` (`NW=4, BM=16, HP=4, BN=64`, 105.02 KiB -> 2 CTAs/SM, 0 B spill, GQA-4 2D TMA)
-  5. `_fwd_sr19_gqa4_bm32_w8`     (`NW=8, BM=32, HP=4, BN=64`, 138.00 KiB -> 1 CTA/SM,  0 B spill, -51.5% KV cp.async)
-  6. `_fwd_sr19_tma_gqa4_bm32_w8` (`NW=8, BM=32, HP=4, BN=64`, 138.02 KiB -> 1 CTA/SM,  0 B spill, -51.5% KV 2D TMA)
+  1. `tf_fast`          (`NW=4, BM=64, HP=1, BN=64`, 105.00 KiB -> 2 CTAs/SM, 0 B spill, cp.async)
+  2. `tma_fast`         (`NW=4, BM=64, HP=1, BN=64`, 105.02 KiB -> 2 CTAs/SM, 0 B spill, Hopper 2D TMA)
+  3. `gqa4_bm16_w4`     (`NW=4, BM=16, HP=4, BN=64`, 105.00 KiB -> 2 CTAs/SM, 0 B spill, GQA-4 cp.async)
+  4. `tma_gqa4_bm16_w4` (`NW=4, BM=16, HP=4, BN=64`, 105.02 KiB -> 2 CTAs/SM, 0 B spill, GQA-4 2D TMA)
+  5. `gqa4_bm32_w8`     (`NW=8, BM=32, HP=4, BN=64`, 138.00 KiB -> 1 CTA/SM,  0 B spill, -51.5% KV cp.async)
+  6. `tma_gqa4_bm32_w8` (`NW=8, BM=32, HP=4, BN=64`, 138.02 KiB -> 1 CTA/SM,  0 B spill, -51.5% KV 2D TMA)
 
 Key SM90 optimizations (all exact-math):
   - GQA-4 intra-CTA query-head packing (`HP = GQA = 4` for `BM=16` at 2 CTAs/SM and `BM=32` at 8 warps/CTA) sharing a
@@ -1102,7 +1102,7 @@ def launch_tma_ss_pipe_gqa4_w4(q, k, v, r, P, sinks_f, doc_start, kv_lo, is_slid
     return out, lse
 
 
-# Plug-in entrypoints for `sr19_a2_fwd.py` (`register_a2_candidate("fwd", ...)`):
+# Wrapper entrypoints with block-bounds computation:
 def launch_fwd_sr19_tf_fast(q, k, v, r, P, sinks_f, doc_start, doc_end, is_sliding, window, rel_ext, block_bounds_fn):
     kv_lo, _ = block_bounds_fn(doc_start, doc_end, q.shape[0], is_sliding, window, 64, 64)
     return launch_tf_fast(q, k, v, r, P, sinks_f, doc_start, kv_lo, is_sliding, window, rel_ext)

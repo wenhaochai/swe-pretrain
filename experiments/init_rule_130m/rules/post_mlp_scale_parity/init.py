@@ -1,4 +1,4 @@
-"""Sublayer-scale parity (`init-01/exp05-post-mlp-scale-parity`).
+"""Sublayer-scale parity: `post_mlp_scale` = `attn_out_scale_init`.
 
 In Inkling 2 (`model.py:162-164, 1004-1007, 1185-1202`), `sublayer_scale = True`
 initializes `post_attn_scale` to `attn_out_scale_init` (`2.0`) and `post_mlp_scale`

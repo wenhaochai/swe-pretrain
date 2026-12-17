@@ -1,8 +1,8 @@
-"""sr-72 group D: sr72_attn_gl band kernels with cp.async double buffering (same math).
+"""Gluon sm_90 band kernels with cp.async double buffering (same math).
 
 The per-tile operands (K / V and the lag window of rel_proj in fwd and dq; Q / dO / r in dkv) are fetched one tile
 ahead with cp.async into a second shared-memory buffer, so their global latency overlaps the current tile's work.
-rel_proj comes in as a bf16 copy (PB, [REL, DR]) made by the wrapper: the kernels of sr72_attn_gl / v3 round its
+rel_proj comes in as a bf16 copy (PB, [REL, DR]) made by the wrapper: the gl / v3 band kernels round its
 lag window to bf16 before the wgmma anyway, so the math is unchanged.
 """
 from triton.experimental import gluon
@@ -123,7 +123,7 @@ def _bwd_dkv_kernel_gl2(Q, K, V, R, PB, DO, LSE, DELTA, DE, QHI, DK, DV,
                         GQA: gl.constexpr, HD: gl.constexpr, DR: gl.constexpr, REL: gl.constexpr,
                         WINDOW: gl.constexpr, IS_SLIDING: gl.constexpr, BM: gl.constexpr, BN: gl.constexpr,
                         LAGW: gl.constexpr, NW: gl.constexpr):
-    # as sr72_attn_gl._bwd_dkv_kernel_gl; q / do / r / Pwin of query tile it + 1 are fetched while tile it computes
+    # as _bwd_dkv_kernel_gl; q / do / r / Pwin of query tile it + 1 are fetched while tile it computes
     gl.static_assert(BN == 16 * NW)
     mma_kt: gl.constexpr = gl.NVMMADistributedLayout(version=[3, 0], warps_per_cta=[NW, 1], instr_shape=[16, BM, 16])
     mma_o: gl.constexpr = gl.NVMMADistributedLayout(version=[3, 0], warps_per_cta=[NW, 1], instr_shape=[16, HD, 16])
@@ -238,7 +238,7 @@ def _bwd_dq_kernel_gl2(Q, K, V, R, PB, DO, LSE, DELTA, DS, KVLO, DQ, DR_OUT, DPS
                        GQA: gl.constexpr, HD: gl.constexpr, DR: gl.constexpr, REL: gl.constexpr,
                        WINDOW: gl.constexpr, IS_SLIDING: gl.constexpr, BM: gl.constexpr, BN: gl.constexpr,
                        LAGW: gl.constexpr, NW: gl.constexpr):
-    # as sr72_attn_gl._bwd_dq_kernel_gl; K / V / Pwin of key tile n0 + BN are fetched while tile n0 computes
+    # as _bwd_dq_kernel_gl; K / V / Pwin of key tile n0 + BN are fetched while tile n0 computes
     gl.static_assert(BM == 16 * NW)
     gl.static_assert(BM == BN)
     gl.static_assert(LAGW == 2 * BN)

@@ -1,7 +1,7 @@
-"""q-k self-match (init-03 job 43, `init-03/exp04-gqa-qk-selfmatch@d17636a`) at half strength: the blend angle is 22.5 deg instead of 45 deg.
+"""`qk_selfmatch_one_head` at half strength: the blend angle is 22.5 deg instead of 45 deg.
 
-Everything else is job 43 verbatim: one query head per GQA KV group (r = 0) is blended toward its key, each head's norm
-and the matrix norm are kept, and no random numbers are drawn. A single-rule strength ablation (init-25), staged for 300m.
+Everything else is `qk_selfmatch_one_head` verbatim: one query head per GQA KV group (r = 0) is blended toward its key, each head's norm
+and the matrix norm are kept, and no random numbers are drawn. A single-rule strength ablation, at 300m.
 """
 import math
 

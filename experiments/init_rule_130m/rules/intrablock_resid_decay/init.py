@@ -1,4 +1,4 @@
-"""Intra-block residual variance equalization for Block-AttnRes (`init-03/exp02-intrablock-decay`).
+"""Intra-block residual variance equalization for Block-AttnRes.
 
 In Inkling 2 (`Block.forward`), `block_residual` resets at every `BlockAttnRes` boundary
 (`pos = layer % n_layers_per_attn_res_block == 0`) and accumulates unnormalized attention + MLP

@@ -1,13 +1,13 @@
-"""Embed-free merge parts (init-24). Each part is the scored single rule, copied verbatim, with one strength knob.
+"""Embed-free merge parts. Each part is the scored single rule, copied verbatim, with one strength knob.
 
 At strength 1.0 every part is bit-identical to its source rule (checked tensor by tensor against the source files):
-- `post_mlp`: init-01/exp05-post-mlp-scale-parity (job 40, 0.16293): post_mlp_scale <- attn_out_scale_init.
+- `post_mlp`: `post_mlp_scale_parity` (130m 0.16293): post_mlp_scale <- attn_out_scale_init.
   Strength s sets post_mlp_scale = ref + s * (attn_out_scale_init - ref).
-- `qk`: init-03/exp04-gqa-qk-selfmatch (job 43, 0.16424): query head 0 of each KV group blended toward W_k[g], norms
+- `qk`: `qk_selfmatch_one_head` (130m 0.16424): query head 0 of each KV group blended toward W_k[g], norms
   kept. Strength s is the weight of W_k in the blend (1.0 = 45 deg).
-- `ov`: init-02/exp05-full-ov-copy (job 29, 0.16474): full-layer o_proj heads 0..rep//2-1 blended toward W_v[g]^T,
+- `ov`: `ov_copy_full_attn` (130m 0.16474): full-layer o_proj heads 0..rep//2-1 blended toward W_v[g]^T,
   norms kept. Strength s is the weight of W_v in the blend (1.0 = 45 deg).
-- `dyn`: init-07/exp02-dyn-sconv-std (jobs 17 / 76): full-layer k/v_sconv_proj x sconv_init_std. Strength s gives the
+- `dyn`: `dyn_sconv_std`: full-layer k/v_sconv_proj x sconv_init_std. Strength s gives the
   factor sconv_init_std ** s.
 All four act on disjoint tensors and read only reference tensors that no other part writes, so the order does not
 matter. No random numbers.

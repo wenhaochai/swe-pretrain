@@ -1,6 +1,6 @@
-"""sr-70 A2 Part B: band attention dK/dV backward for head_dim 128 (1.2B ladder shape), SM90 Gluon.
+"""Band attention dK/dV backward for head_dim 128 (1.2B ladder shape), SM90 Gluon.
 
-Why `_bwd_dkv_kernel_w8` (sr-53, NW=8, warps_per_cta=[4, 2], BM=BN=64) leaves time on the table:
+Why `_bwd_dkv_kernel_w8` (NW=8, warps_per_cta=[4, 2], BM=BN=64) leaves time on the table:
   1. Its two warpgroups split the score tile's query columns (st / dpt are [64 keys, 2 x 32 queries]) but the dV / dK
      wgmmas need the full 64-query reduction axis of P^T / dS^T in each warpgroup's A-operand registers, so every tile
      pays two `convert_layout(.., a_o)` round trips through shared memory plus their barriers.

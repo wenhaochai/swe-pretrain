@@ -1,4 +1,4 @@
-"""sr-72 group D: head_dim 128 variants of the sr72_attn_gl2 band kernels (same math).
+"""Head_dim 128 variants of the double-buffered Gluon sm_90 band kernels (same math).
 
   * _fwd_kernel_gl2h / _bwd_dq_kernel_gl2h / _bwd_dkv_kernel_gl2h: the gl2 kernels with the score mask built from one
     per-row bound (the largest valid lag, from the doc start or end, the window and N) instead of five [BM, BN] terms.
@@ -129,7 +129,7 @@ def _bwd_dq_kernel_gl2h(Q, K, V, R, PB, DO, LSE, DELTA, DS, KVLO, DQ, DR_OUT, DP
                        GQA: gl.constexpr, HD: gl.constexpr, DR: gl.constexpr, REL: gl.constexpr,
                        WINDOW: gl.constexpr, IS_SLIDING: gl.constexpr, BM: gl.constexpr, BN: gl.constexpr,
                        LAGW: gl.constexpr, NW: gl.constexpr):
-    # as sr72_attn_gl._bwd_dq_kernel_gl; K / V / Pwin of key tile n0 + BN are fetched while tile n0 computes
+    # as _bwd_dq_kernel_gl; K / V / Pwin of key tile n0 + BN are fetched while tile n0 computes
     gl.static_assert(BM == 16 * NW)
     gl.static_assert(BM == BN)
     gl.static_assert(LAGW == 2 * BN)
@@ -261,7 +261,7 @@ def _bwd_dkv_kernel_gl2h(Q, K, V, R, PB, DO, LSE, DELTA, DE, QHI, DK, DV,
                         GQA: gl.constexpr, HD: gl.constexpr, DR: gl.constexpr, REL: gl.constexpr,
                         WINDOW: gl.constexpr, IS_SLIDING: gl.constexpr, BM: gl.constexpr, BN: gl.constexpr,
                         LAGW: gl.constexpr, NW: gl.constexpr):
-    # as sr72_attn_gl._bwd_dkv_kernel_gl; q / do / r / Pwin of query tile it + 1 are fetched while tile it computes
+    # as _bwd_dkv_kernel_gl; q / do / r / Pwin of query tile it + 1 are fetched while tile it computes
     gl.static_assert(BN == 16 * NW)
     mma_kt: gl.constexpr = gl.NVMMADistributedLayout(version=[3, 0], warps_per_cta=[NW, 1], instr_shape=[16, BM, 16])
     mma_o: gl.constexpr = gl.NVMMADistributedLayout(version=[3, 0], warps_per_cta=[NW, 1], instr_shape=[16, HD, 16])

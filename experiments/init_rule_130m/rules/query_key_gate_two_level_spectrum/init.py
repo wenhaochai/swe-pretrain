@@ -3,7 +3,7 @@
 Pure per-matrix singular-value shaping under ShardedInklingMuonH Frobenius pinning:
 - Exact Frobenius norm preservation (`||W||_F / ||W_ref||_F == 1.000000` in float64)
   on every parameter tensor across all 4 ladder sizes (`130m, 300m, 520m, 1_2b`).
-- `o_proj`, `v_proj` (avoiding the forum-closed polar carrier family `c22c4172`),
+- `o_proj`, `v_proj` (unlike `attn_polar_condition`),
   `post_attn_scale`, `post_mlp_scale`, `embed`, `lm_head`, MLP matrices, and all
   1D/sconv tensors are left 100% untouched (bit-identical to `reference_init`).
 - Attention feature & gate readers (`q_proj`, `k_proj`, `o_gate_proj`): exact bi-level

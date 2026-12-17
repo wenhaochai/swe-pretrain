@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Drive one Inkling 2 Mini overtrain run inside a resumable job.
+"""Drive one Inkling 2 Mini overtrain run across resumable segments.
 
     python run_ot_ink.py --size 130m --run STORE_RUN_DIR --curve CURVE.jsonl [-- train_ot_ink args]
 
-Scores pending `RUN/eval/step_*` checkpoints on Dev via `live/nanotb/score.py` (`causal=True, dump='all'`) on 8 GPUs,
+Scores pending `RUN/eval/step_*` checkpoints on Dev (`causal=True, dump='all'`) on 8 GPUs,
 trains the next segment via `train_ot_ink.py`, and repeats.
 Exit codes (resumable runs):
   0  = all steps trained and all 10 Dev evals scored
-  99 = out of time, requeue/resume on next host
+  99 = out of time, requeue/resume
   1  = failure
 """
 from __future__ import annotations
@@ -44,7 +44,7 @@ def scored_steps(curve: str) -> set[int]:
 def score_one(d: str, curve: str, size: str, limit: int | None, gpus: int = 8) -> float:
     if LIVE not in sys.path:
         sys.path.insert(0, LIVE)
-    from nanotb import score  # live/nanotb
+    from nanotb import score
 
     version = os.path.realpath(os.path.join(LIVE, "nanotb"))
     meta = json.load(open(os.path.join(d, "config.json"), encoding="utf-8"))["meta"]

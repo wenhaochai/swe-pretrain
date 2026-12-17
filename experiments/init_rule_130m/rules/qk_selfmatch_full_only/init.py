@@ -1,8 +1,8 @@
-"""q-k self-match (init-03 job 43, `init-03/exp04-gqa-qk-selfmatch@d17636a`) on full layers only.
+"""`qk_selfmatch_one_head` on full-attention layers only.
 
-Everything else is job 43 verbatim: query head r = 0 of each GQA KV group is blended +45 deg toward its key, each head's
+Everything else is `qk_selfmatch_one_head` verbatim: query head r = 0 of each GQA KV group is blended +45 deg toward its key, each head's
 norm and the matrix norm are kept, and no random numbers are drawn. The sliding layers keep their reference `q_proj`.
-A which-tensors ablation of qk (init-25), at 300m.
+A which-tensors ablation of `qk_selfmatch_one_head`, at 300m.
 """
 import torch
 

@@ -1,16 +1,16 @@
-"""Loop checkpointing that never replays attention, for Inkling 2 Mini (group D, sr-71).
+"""Loop checkpointing that never replays attention, for Inkling 2 Mini.
 
-The owner's `checkpoint_loop` wraps each looped block visit in one non-reentrant checkpoint, so backward replays the whole
+`model.py`'s `checkpoint_loop` wraps each looped block visit in one non-reentrant checkpoint, so backward replays the whole
 block including the Triton attention forward (18 of the 42 attention forwards per step). Here each visit is split into
 checkpoint(pre-attention) -> attention (not checkpointed; it keeps its own saved tensors) -> checkpoint(post-attention +
-MLP). The forward runs the owner's ops in the owner's order; only what is kept versus replayed changes. Extra memory per
+MLP). The forward runs the same ops in the same order as `model.py`; only what is kept versus replayed changes. Extra memory per
 visit is the attention's saved tensors plus q_in (about 2.3 KB/token at D=512).
 
     import model as M, inkling_ckpt
     inkling_ckpt.patch(M)      # replaces M.grad_ckpt for Block calls; everything else is checkpointed as before
 
-Mode (set_mode, before the first step): "split" (default, the above) or "sac_full" (code/sac_ckpt.py: selective
-activation checkpointing that saves GEMM and short-conv outputs and replays nothing; A10, kernel_a10/REPORT.md).
+Mode (set_mode, before the first step): "split" (default, the above) or "sac_full" (`sac_ckpt.py`: selective
+activation checkpointing that saves GEMM and short-conv outputs and replays nothing).
 """
 import torch
 from torch.utils.checkpoint import checkpoint as _torch_ckpt
@@ -31,7 +31,7 @@ def set_mode(mode: str) -> str:
 
 
 def _pre(M, blk, hidden_states, normed_blocks, messages, meta):
-    """Owner Block.forward up to the attention inputs (model.py Block.forward, first half)."""
+    """Block.forward up to the attention inputs (model.py Block.forward, first half)."""
     doc_start, doc_end, log_scale, same1, same2, same3, cu_seqlens, bounds_sl, _far_or_fl = meta
     dtype = hidden_states.dtype
     if blk.is_sliding:
@@ -84,7 +84,7 @@ def _attn(M, blk, q, k, v, rel_states, sinks, meta):
 
 
 def _post(M, blk, attn_out, q_in, hidden_states, normed_blocks, messages, meta):
-    """Owner Block.forward after the attention (model.py Block.forward, second half)."""
+    """Block.forward after the attention (model.py Block.forward, second half)."""
     doc_start, doc_end, log_scale, same1, same2, same3, cu_seqlens, bounds_sl, _far_or_fl = meta
     dtype = hidden_states.dtype
     block_residual = hidden_states

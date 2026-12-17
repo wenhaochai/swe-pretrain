@@ -1,9 +1,9 @@
-"""Opaque dynamic short conv for the Inkling 2 Mini full-attention K/V path (group D, sr-71).
+"""Opaque dynamic short conv for the Inkling 2 Mini full-attention K/V path.
 
-The owner's `dynamic_sconv` runs inside the compiled `_full_attn_pre`. On H100 Inductor fused the V-RMSNorm backward into
+`model.py`'s `dynamic_sconv` runs inside the compiled `_full_attn_pre`. On H100 Inductor fused the V-RMSNorm backward into
 the static-tap gradient reduction over N and emitted one kernel that takes 31 ms per call (4 calls per step, 7.8% of a
 D=512 trunk step at N=65,536, independent of D). Here the conv forward and backward are two `torch.library` custom ops,
-so Inductor cannot fuse across them. The forward is the owner's arithmetic in the owner's order; the backward is analytic.
+so Inductor cannot fuse across them. The forward runs `model.py`'s arithmetic in the same order; the backward is analytic.
 
     import model as M, inkling_sconv
     inkling_sconv.patch(M)      # before M.compile_blocks(); replaces M.dynamic_sconv (same arguments and outputs)
@@ -13,7 +13,7 @@ import torch.nn.functional as F
 
 
 def _taps(dyn_w, static_w3, N, C, KV):
-    """[4, N, C] per-token tap weights, exactly as the owner builds them."""
+    """[4, N, C] per-token tap weights, matching `model.py`."""
     hd = C // KV
     st_w = static_w3.squeeze(1).float().T.view(1, KV, hd, 4)
     return (st_w + dyn_w).permute(3, 0, 1, 2).reshape(4, N, C)
@@ -84,7 +84,7 @@ dyn_sconv_fwd.register_autograd(_backward, setup_context=_setup)
 
 
 def dynamic_sconv(x, dyn_in, static_w3, w_proj, same1, same2, same3, num_heads):
-    """Drop-in for the owner's `dynamic_sconv`: `(dyn_conv(x, dyn_in) + x) / sqrt(9)`, isolated per document."""
+    """Drop-in for `model.py`'s `dynamic_sconv`: `(dyn_conv(x, dyn_in) + x) / sqrt(9)`, isolated per document."""
     N, C = x.shape
     dt = torch.bfloat16 if dyn_in.is_cuda else dyn_in.dtype
     dyn_w = F.linear(dyn_in.to(dt), w_proj.to(dt)).float().view(N, num_heads, 1, 4)
@@ -92,6 +92,6 @@ def dynamic_sconv(x, dyn_in, static_w3, w_proj, same1, same2, same3, num_heads):
 
 
 def patch(M):
-    """Swap the owner's `dynamic_sconv` (looked up as a module global when `_full_attn_pre` is traced)."""
+    """Swap `M.dynamic_sconv` (looked up as a module global when `_full_attn_pre` is traced)."""
     M.dynamic_sconv = dynamic_sconv
     return M

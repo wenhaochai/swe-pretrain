@@ -1,4 +1,4 @@
-"""Private-slice DualSurface embedding scale (`init-07/exp03-embed-priv-halfnorm`).
+"""Private-slice DualSurface embedding scale.
 
 In Inkling 2 (`model.py:1260, 1349-1354`, `lexical.py`), `embed.weight` (`[V, D]`) is initialized
 at `std = 1 / D` (`0.00195` at `130m`), composed across 4 `DualSurface` slices (`private [:D//2]`,

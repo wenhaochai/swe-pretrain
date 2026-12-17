@@ -1,4 +1,4 @@
-"""init-16/exp01-smear-gate-open: pre-trunk prefix-smear gate sign flip (`smear_bias.neg_()`).
+"""Pre-trunk prefix-smear gate sign flip (`smear_bias.neg_()`).
 
 In `Inkling2Mini.hidden` (`model.py:1355-1363`), right after `embed_norm` and before Layer 0
 (and before `normed_blocks[0]`, the first `BlockAttnRes` summary feeding `50%` of `L3` and

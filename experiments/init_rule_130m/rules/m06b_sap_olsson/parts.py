@@ -1,24 +1,24 @@
-"""Embed-free merge parts (init-24). Each part is the scored single rule, copied verbatim, with one strength knob.
+"""Embed-free merge parts. Each part is the scored single rule, copied verbatim, with one strength knob.
 
 At strength 1.0 every part is bit-identical to its source rule (checked tensor by tensor against the source files):
-- `post_mlp`: init-01/exp05-post-mlp-scale-parity (job 40, 0.16293): post_mlp_scale <- attn_out_scale_init.
+- `post_mlp`: `post_mlp_scale_parity` (130m 0.16293): post_mlp_scale <- attn_out_scale_init.
   Strength s sets post_mlp_scale = ref * (attn_out_scale_init / ref) ** s (log scale; s = 0.5 gives the geometric
-  mean sqrt(attn_out_scale_init * mlp_out_scale_init), the rule of init-25/pms-half, job 8).
-- `qk`: init-03/exp04-gqa-qk-selfmatch (job 43, 0.16424): query head 0 of each KV group blended toward W_k[g], norms
+  mean sqrt(attn_out_scale_init * mlp_out_scale_init), the rule of `post_mlp_scale_half`).
+- `qk`: `qk_selfmatch_one_head` (130m 0.16424): query head 0 of each KV group blended toward W_k[g], norms
   kept. Strength s is the weight of W_k in the blend (1.0 = 45 deg).
-- `ov`: init-02/exp05-full-ov-copy (job 29, 0.16474): full-layer o_proj heads 0..rep//2-1 blended toward W_v[g]^T,
+- `ov`: `ov_copy_full_attn` (130m 0.16474): full-layer o_proj heads 0..rep//2-1 blended toward W_v[g]^T,
   norms kept. Strength s is the weight of W_v in the blend (1.0 = 45 deg).
-- `dyn`: init-07/exp02-dyn-sconv-std (jobs 17 / 76): full-layer k/v_sconv_proj x sconv_init_std. Strength s gives the
+- `dyn`: `dyn_sconv_std`: full-layer k/v_sconv_proj x sconv_init_std. Strength s gives the
   factor sconv_init_std ** s.
-- `sap`: init-05/exp06-sliding-attn-scale-parity (130m job 54; 300m 0.14225): sliding-layer post_attn_scale <-
+- `sap`: `sliding_attn_scale_parity` (300m 0.14225): sliding-layer post_attn_scale <-
   mlp_out_scale_init. Strength s sets post_attn_scale = ref * (mlp_out_scale_init / ref) ** s (log scale).
-- `olsson`: init-02/exp06-vproj-olsson-qk-halfkv (300m job 36, 0.14363): v_proj of each sliding layer before a full
+- `olsson`: `vproj_olsson_halfkv` (300m 0.14363): v_proj of each sliding layer before a full
   layer, half of the KV groups blended toward the 2-layer induction target built from o_proj (r >= 1), next-layer k_proj
   and next-layer q_proj (r >= 1); norms kept. Strength s is the weight of the target in the blend (1.0 = 45 deg).
-- `upg`: init-07/exp07-up-gate-signbal (300m job 54, 0.14359): each up_proj row rotated to 45 deg from its gate_proj
+- `upg`: `up_gate_signbal` (300m 0.14359): each up_proj row rotated to 45 deg from its gate_proj
   row, with signs chosen to cancel the summed down_proj columns; row norms kept. Strength is the weight of the gate
   direction (1.0 = 45 deg). Reads gate_proj and down_proj; `dnk` writes down_proj.
-- `dnk`: init-01/exp06-down-next-k-subspace (300m job 59, 0.14414): each down_proj blended with its equal-norm
+- `dnk`: `down_next_k_subspace` (300m 0.14414): each down_proj blended with its equal-norm
   projection onto the next layer's k_proj row space; norm kept. Strength s is the weight of the projection (1.0 =
   source). A recipe with both lists `upg` before `dnk`, so `upg` reads the reference down_proj and the bundle is the
   bit-exact union (`dnk` first changes 11 of 12 up_proj at 300m).

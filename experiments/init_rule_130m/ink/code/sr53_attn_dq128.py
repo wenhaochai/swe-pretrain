@@ -1,6 +1,6 @@
-"""Area A2 Part A (sr-53): 2-CTA/SM zero-spill Gluon backward dQ+dR+dP kernels for head_dim=128 (1.2B).
+"""2-CTA/SM zero-spill Gluon backward dQ+dR+dP kernels for head_dim=128 (1.2B).
 
-Root bottleneck in sr72_attn_gl2h._bwd_dq_kernel_gl2h (2.77 ms at N=32,768, H=16, KV=4, hd=128):
+Root bottleneck in `_bwd_dq_kernel_gl2h` (2.77 ms at N=32,768, H=16, KV=4, hd=128):
   - q_smem (16 KiB) + do_smem (16 KiB) + k_smem (32 KiB) + v_smem (32 KiB) + pw_smem (8 KiB) + t_smem (33 KiB) +
     r_smem (2 KiB) = 139.0 KiB > 112.5 KiB SM90 2-CTA/SM dynamic SMEM limit -> trapped at 1 CTA/SM = 4 warps/SM,
     plus register spill on full-width [64, 128] t_smem WGMMA / loads.

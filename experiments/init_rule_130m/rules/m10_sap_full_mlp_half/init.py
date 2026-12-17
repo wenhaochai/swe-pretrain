@@ -1,11 +1,11 @@
-"""sap + full-layer MLP write at the half log step (init-24 m10).
+"""`sliding_attn_scale_parity` + full-layer MLP write at the half log step.
 
-sap (init-05/exp06-sliding-attn-scale-parity, verbatim): sliding post_attn_scale <- mlp_out_scale_init.
-Full part: full-layer post_mlp_scale <- mlp_out_scale_init * sqrt(mlp_out_scale_init / attn_out_scale_init), the
-half log step of init-16's exp05 (full post_mlp x (m/a), 16:1); nominal full attn:MLP 8:1 in place of 4:1.
-At step 0, sap shrinks the full layers' attention write (their values lose common mode) and so raises their MLP:attention
+`sliding_attn_scale_parity` (verbatim): sliding post_attn_scale <- mlp_out_scale_init.
+Full part: full-layer post_mlp_scale <- mlp_out_scale_init * sqrt(mlp_out_scale_init / attn_out_scale_init), half of a
+full post_mlp x (m/a) (16:1) log step; nominal full attn:MLP 8:1 in place of 4:1.
+At step 0, `sliding_attn_scale_parity` shrinks the full layers' attention write (their values lose common mode) and so raises their MLP:attention
 write ratio from 0.9-1.0 / 0.5-0.6 (L3 / L9, reference) to 1.3 / 1.2; this part brings it back to 0.66 / 0.58.
-Tensor-disjoint from sap. No random numbers.
+Tensor-disjoint from `sliding_attn_scale_parity`. No random numbers.
 """
 
 import math

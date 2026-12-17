@@ -5,7 +5,7 @@ import torch
 def init_weights(model, cfg, seed):
     """Variance-exact unit-circle (+pi/4) causal 4-gram rotation on `post_mlp_sconv` (`[K, 1, D]`).
 
-    Addresses the 50% current-token MLP width-cut risk of pure delay shingling (`exp03`):
+    Addresses the 50% current-token MLP width-cut risk of pure delay shingling:
     In `static_sconv(out, w) = (conv(out, w) + out) / sqrt(5)` (`model.py:635-650`), any unit-circle tap pair
     `(1 + w[0, 0, c], w[lag, 0, c]) = (cos(theta), sin(theta))` preserves exact `1/5` step-0 per-channel variance
     (`cos^2(theta) + sin^2(theta) = 1`) while retaining `cos(theta) * out_{t, c}` instantaneous current-token

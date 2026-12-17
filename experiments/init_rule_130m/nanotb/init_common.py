@@ -1,8 +1,6 @@
-"""Campaign `init`: the frozen Inkling 2 model, the ladder sizes and the `cfg` dict an init rule receives.
+"""The frozen Inkling 2 model, the ladder sizes and the `cfg` dict an init rule receives.
 
-Shared by the trusted judge (`nanotb.init_trusted`), the untrusted-code runner (`nanotb.init_gen`, which runs only inside
-the Level-2 sandbox) and the agents' CPU check (`/task/tools/init_check.py`). Importing this module runs no submission
-code.
+Used by `init_gen.py` and by the rule checks. Importing this module runs no rule code.
 
 `cfg` (a plain, JSON-serializable dict) holds the size name, `layers`, `hidden`, `inter`, `heads`, `kv_heads`,
 `head_dim`, `vocab`, `kinds` (per layer `sliding` or `full`), the forward constants (clips, softcaps, short-conv taps,
@@ -72,7 +70,7 @@ _TOP = {
 
 
 def default_ink_dir():
-    """The frozen trainer copy: `$NANOTB_INIT_INK`, else `<root>/ink` (live deploy), else the repo copy."""
+    """Locate the frozen trainer directory (`ink/`)."""
     env = os.environ.get("NANOTB_INIT_INK", "").strip()
     if env:
         return env

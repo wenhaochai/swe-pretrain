@@ -1,4 +1,4 @@
-"""sr-72 group D: Gluon (sm_90 wgmma) band kernels for inkling_attn_fused, same math as sr72_attn_v3.
+"""Gluon (sm_90 wgmma) band kernels for `inkling_attn_fused`, same math as the v3 band kernels.
 
 The band bias s[m, n] += r_m . P[m - n] is computed per tile as T = r @ Pwin^T ([BM, LAGW] fp32, one wgmma) and
 moved onto the score tile through shared memory instead of tl.gather: T is stored with row stride LAGW + 2 and read
@@ -244,7 +244,7 @@ def _bwd_dq_kernel_gl(Q, K, V, R, P, DO, LSE, DELTA, DS, KVLO, DQ, DR_OUT, DPS,
                       GQA: gl.constexpr, HD: gl.constexpr, DR: gl.constexpr, REL: gl.constexpr,
                       WINDOW: gl.constexpr, IS_SLIDING: gl.constexpr, BM: gl.constexpr, BN: gl.constexpr,
                       LAGW: gl.constexpr, PREFETCH: gl.constexpr, NW: gl.constexpr):
-    # bias gradient (as sr72_attn_v3 "tile", DP_MODE 1): ds is written through the skewed view (the inverse rel-shift),
+    # bias gradient (as v3 "tile", DP_MODE 1): ds is written through the skewed view (the inverse rel-shift),
     # dT[a, j] = ds[a, j - BN + a] is read back in the plain layout; dr += dT @ Pwin, and d rel_proj for lag
     # m0 - n0 + BN - j by dT^T @ r in two BN-row halves: rows [0, BN) are final once the tile is done (with the carry
     # from the previous tile), rows [BN, 2 BN) are the next tile's rows [0, BN).

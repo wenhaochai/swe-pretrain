@@ -1,4 +1,4 @@
-"""Single-factor Inter-Layer Olsson OV-to-Key K-Composition on 32k full-attention k_proj.weight (#acdcc78).
+"""Single-factor Inter-Layer Olsson OV-to-Key K-Composition on 32k full-attention k_proj.weight.
 
 For each full-attention layer l >= 1 (roles[name]["layer_kind"] == "full"), tilts the first half of GQA key
 groups (g = 0 .. max(1, kv_heads // 2) - 1) via a parameter-free equal-norm Frobenius bisector (+45 deg)

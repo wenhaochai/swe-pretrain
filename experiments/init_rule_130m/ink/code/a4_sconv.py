@@ -1,21 +1,21 @@
-"""A4 short-convolution kernels for the host's "sac_full" mode (kernel_a4, sr-24).
+"""A4 short-convolution kernels for "sac_full" mode.
 
-Ported from sr-24/a4-joint-v2 (`sr-24/a4-joint-v2-merge/`): only the kernels one fixed configuration needs,
-with fixed launch configs (no timing pickers, no selectors, no MODE/packed switches, no environment reads). The Triton
-kernel bodies are verbatim; the host code is rewritten. Custom ops live in the `ka4::` namespace, so this module can be
-imported beside the live `inkling_sconv` / `inkling_static_sconv` (the agent files re-register `sr71::dyn_sconv`).
+Includes only the kernels one fixed configuration needs,
+with fixed launch configs (no timing pickers, no selectors, no MODE/packed switches, no environment reads).
+Custom ops live in the `ka4::` namespace, so this module can be
+imported beside `inkling_sconv` and `inkling_static_sconv`.
 
 Used only inside `sac_ckpt.sac_full_block` (grad enabled, act_ckpt on) when `sac_ckpt.set_a4(True)`; the eval and
 scoring forward (`model.Block.forward`) never calls it.
 
 Part A  `static_sconv_scale`, `static_sconv_res`: short conv + SublayerScale (+ residual add, + cast) in one pass,
-        the short-conv output y is not saved; the backward recomputes it inside its scan (sr-71 "phase 4/5").
+        the short-conv output y is not saved; the backward recomputes it inside its scan.
 Part B  `dynamic_sconv_kv_proj`: full-attention layers; one GEMM per K and V for [w; w_proj], then one kernel for the
-        K and V dynamic short convs (sr-24 "packed"); deterministic backward (no atomics).
-Part C  `static_sconv_kv`: sliding layers; the K and V static short convs in one kernel (sr-35).
+        K and V dynamic short convs; deterministic backward (no atomics).
+Part C  `static_sconv_kv`: sliding layers; the K and V static short convs in one kernel.
 
-Off CUDA every op runs the live ops (`inkling_static_sconv.static_sconv_{fwd,bwd}_op`, `inkling_sconv.dyn_sconv_*`),
-so the CPU math equals the live path.
+Off CUDA every op runs the fallback ops (`inkling_static_sconv.static_sconv_{fwd,bwd}_op`, `inkling_sconv.dyn_sconv_*`),
+so the CPU math equals the CUDA path.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ except Exception:
 _INV_SQRT5 = 1.0 / math.sqrt(5.0)
 _INV_SQRT9 = 1.0 / 3.0
 
-# Fixed launch configs (sr-24 picks at the 1.2B shapes, N = 32,768; deterministic variants only).
+# Fixed launch configs (chosen at the 1.2B shapes, N = 32,768; deterministic variants only).
 RES_FWD_CFG = (16, 64, 4, 2)                 # (BLOCK_N, BLOCK_C, num_warps, num_stages): A4 FWD_CFG
 RES3_BWD_CFG = {2048: (128, 128, 1, 3)}      # C -> (ROWS, BLOCK_C, num_warps, num_stages): "r128_c128w1"
 RES3_BWD_DEFAULT = (64, 256, 2, 3)           # "r64_c256w2"
@@ -47,15 +47,15 @@ DYN_FWD_CFG = (16, 4, 1, 2)                  # (ROWS, TILE_N, num_warps, num_sta
 DYN_BWD_CFG = (32, 1, 1, 2)                  # scan, no atomics: "scan_r32_u1_w1"
 _DYN_HDS = (16, 32, 64, 128, 256)
 
-# Test hook for the Triton CPU interpreter (tests/test_a4_interp.py sets it; never set in training): CPU tensors take
+# Test hook for the Triton CPU interpreter (never set in training): CPU tensors take
 # the kernel path, the inline-PTX exact-rounding helper and enable_fp_fusion are left out.
 _INTERPRET = False
 
-# Which parts sac_ckpt routes to this module (leg [0] switches them one at a time).
+# Which parts sac_ckpt routes to this module.
 PARTS = {"A": True, "B": True, "C": True}
 
 if _HAS_TRITON:
-    # ---- Part A (sr-71 / sr-24, inkling_static_sconv.py lines 129-217): fused short conv + scale (+ residual) forward
+    # ---- Part A: fused short conv + scale (+ residual) forward
     @triton.jit
     def _mul_add_rn(a, b, c):
         """fp32 `c + a * b` as two separately rounded ops (explicit `.rn`, never contracted into an FMA)."""
@@ -75,9 +75,9 @@ if _HAS_TRITON:
         STORE_Y: tl.constexpr = True,
         HAS_RES: tl.constexpr = True,
     ):
-        """sr-71 G2 phase 1: `_static_sconv_fwd_kernel` (same-mask path, same op order) + epilogue
+        """Fused `_static_sconv_fwd_kernel` (same-mask path, same op order) + epilogue
         `y = sconv(x).to(bf16)`; `out = (residual.float() + y.float() * scale).to(OUT dtype)`. Stores both y and out
-        (phase 3, STORE_Y=False: out only; the backward recomputes y). HAS_RES=False (phase 5, block-boundary
+        (when STORE_Y=False: out only; the backward recomputes y). HAS_RES=False (block-boundary
         attention): `out = y.float() * scale`, no residual read."""
         pid_n = tl.program_id(0)
         pid_c = tl.program_id(1)
@@ -186,9 +186,9 @@ if _HAS_TRITON:
         BLOCK_C: tl.constexpr,
         WRITE_DRES: tl.constexpr = False,
     ):
-        """sr-71 G2 phase 3: `_sconv_res_bwd_scan_kernel` without the saved y. Each y row is recomputed from x rows
+        """Reverse-scan `_sconv_res_bwd_scan_kernel` without the saved y. Each y row is recomputed from x rows
         m..m-3 (carried down the reverse scan) with the forward kernel's expression and op order, then rounded to
-        x's dtype like the stored y was. Phase 4 (WRITE_DRES): also stores d_residual = g_out cast to the residual dtype
+        x's dtype like the stored y was. WRITE_DRES: also stores d_residual = g_out cast to the residual dtype
         (what the autograd graph otherwise does in a separate pass over g_out)."""
         pid_g = tl.program_id(0)
         pid_c = tl.program_id(1)
@@ -251,7 +251,7 @@ if _HAS_TRITON:
         tl.store(DW_PART_ptr + base_dw + 3 * C, dw3, mask=mask_c)
         tl.store(DSC_PART_ptr + pid_g.to(tl.int64) * C + cols, dsc, mask=mask_c)
 
-    # ---- Part C (sr-35, sr35_static_sconv_kv.py lines 261-409): paired K/V static short conv forward, dual_u4
+    # ---- Part C: paired K/V static short conv forward, dual_u4
     @triton.jit
     def _sconv_kv_fwd_dual_u4_kernel(
         K_ptr, V_ptr, WK_ptr, WV_ptr, S1_ptr, S2_ptr, S3_ptr,
@@ -555,7 +555,7 @@ if _HAS_TRITON:
         tl.store(DW_KV_PART_ptr + base_dw + 2 * C, dw2, mask=mask_c)
         tl.store(DW_KV_PART_ptr + base_dw + 3 * C, dw3, mask=mask_c)
 
-    # ---- Part B (sr-24, inkling_sconv.py lines 198-319): loaders, dw/ddyn emit, forward scan body
+    # ---- Part B: loaders, dw/ddyn emit, forward scan body
     @triton.jit
     def _load_vec(Ptr, row, stride_n, cols, N):
         v = (row >= 0) & (row < N)

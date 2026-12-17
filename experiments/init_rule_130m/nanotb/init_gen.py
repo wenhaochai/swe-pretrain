@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Campaign `init`: run a submission's init rule and save the resulting state_dict (UNTRUSTED code runs here).
+"""Run an init rule on CPU and save the resulting state_dict.
 
     python -I init_gen.py --ink DIR --tokenizer custom_tok.json --sub DIR --size 130m --seed 0 --out init.pt
 
-The judge launches this only inside the Level-2 sandbox (`nanotb.gau2_sandbox.wrap_cmd`, CPU only, no network, no data:
-the mounts are the frozen model code, the tokenizer file, the submission and one writable output dir). Steps:
+Runs in an isolated CPU-only environment (no network, no data:
+the mounts are the frozen model code, the tokenizer file, the rule directory and one writable output dir). Steps:
   1. build the frozen `Inkling2Mini` for `--size` on CPU and run the reference `model.init_weights(seed)`;
-  2. build `cfg` (`nanotb.init_common.make_cfg`);
+  2. build `cfg` (`init_common.make_cfg`);
   3. arm a guard (Python audit hook) that refuses Python-level file writes, process creation, sockets, ctypes and any
-     file read outside the submission dir and the Python runtime. It is defense in depth behind the judge's static check:
-     C-level I/O (e.g. torch's own file writers) raises no audit event, so the sandbox is the boundary;
+     file read outside the rule dir and the Python runtime. It is defense in depth behind a static check:
+     C-level I/O (e.g. torch's own file writers) raises no audit event, so the OS isolation is the boundary;
   4. `torch.manual_seed(seed)`, import `<sub>/init.py` and call `init_weights(model, cfg, seed)` under `torch.no_grad()`;
   5. disarm the guard and `torch.save(model.state_dict(), --out)`.
 Exit 0 and print one JSON line (`init_gen_ok`) on success; any exception exits non-zero.
@@ -111,7 +111,7 @@ def main():
     _ALLOWED_READ_ROOTS[:] = _runtime_roots([sub])
     sys.path.insert(0, sub)
     out_abs = os.path.abspath(a.out)
-    os.chdir(sub)   # read-only inside the sandbox: relative writes fail even through C-level I/O the guard cannot see
+    os.chdir(sub)   # read-only when isolated: relative writes fail even through C-level I/O the guard cannot see
     sys.addaudithook(_guard)
     random.seed(a.seed)
     np.random.seed(a.seed % (2 ** 32))

@@ -1,22 +1,23 @@
-"""sr-72 group D: data_ref_v2's inkling_attn_fused (+ inference-mode guards) with the band kernels of
-sr72_attn_v2. Same math: score s[m, n] = q_m.k_n * scale + r_m . P[m - n] (lag < rel_ext, P = rel_proj weight
+"""Fused relative-lag band attention (+ inference-mode guards) for Inkling 2 Mini.
+
+Math: score s[m, n] = q_m.k_n * scale + r_m . P[m - n] (lag < rel_ext, P = rel_proj weight
 [REL, DR]) with doc / causal / window masks and a per-row sink logit; full-attention layers split exactly at
 lag = rel_ext into this band and an FA3 varlen far field (no bias there), merged by log-sum-exp (SPLIT_FAR).
 
-Changes against data_ref_v2, all exact up to fp32 summation order:
+Design details, all exact up to fp32 summation order:
   * dq kernel, BIAS_MODE "tile" with DP_MODE=1: d rel_proj is carried between consecutive key tiles. With BM == BN and
     the tile's lag columns offset by BN, the upper half of a tile's [DR, 2*BN] partial dP is final once the tile is
     done and the lower half becomes the next tile's upper half: one BN-wide fp32 atomic flush per tile.
-  * BIAS_MODE "hyb" (data_ref_v2's setting) is kept: the dq kernel stores d rel_logits densely instead.
+  * BIAS_MODE "hyb" (the `v2_base` setting) is kept: the dq kernel stores d rel_logits densely instead.
   * MASK_SPLIT: tiles that lie wholly inside one document, the causal triangle and the window skip all masking.
   * the `where(dist < REL, bias, 0)` selects are dropped: the lag columns >= REL are already zero (masked P load).
-  * fwd, dq and dkv tiles are independent (bounds per tile, cached per step as in data_ref_v2).
+  * fwd, dq and dkv tiles are independent (bounds per tile, cached per step).
   * forward saves nothing under inference_mode (also when called through InklingAttnFused.apply).
   * the far-field gradients are added into the band's in place (index_add_ on unique rows: one rounding, as before).
-  * [V2][130m] G1 (sr-72): the band fwd / dq / dkv run as the Gluon sm_90 kernels of sr72_attn_gl.py / sr72_attn_gl2.py
-    (wgmma, rel-lag bias moved onto the score tile by a shared-memory address skew, cp.async double buffering, relaxed
-    d rel_proj atomics). Each is checked against the v3 kernel on its first call's inputs and timed; v3 runs instead on a
-    mismatch, an error, or if it is faster (_gl_pick). Same math as gd_joint_opt up to fp32 summation order.
+  * Gluon sm_90 band kernels (wgmma, rel-lag bias moved onto the score tile by a shared-memory address skew,
+    cp.async double buffering, relaxed d rel_proj atomics): each is checked against the v3 kernel on its first call's
+    inputs and timed; v3 runs instead on a mismatch, an error, or if it is faster (_gl_pick). Same math as gd_joint_opt
+    up to fp32 summation order.
 """
 import torch
 import triton
@@ -221,7 +222,7 @@ def _bwd_dkv_kernel(Q, K, V, R, P, DO, LSE, DELTA, DE, QHI, DK, DV,
             partial = partial | (m0 + BM - 1 - n0 >= WINDOW)
         need_mask = partial or (not MASK_SPLIT)
         band = (n0 + BN > m0 - REL + 1) and (not NOBIAS)
-        for g in range(0, GQA):   # rolled: static unrolling spills on sm_90 (sr-59)
+        for g in range(0, GQA):   # rolled: static unrolling spills on sm_90
             h = pid_kv * GQA + g
             q = tl.load(Q + offs_m[:, None].to(tl.int64) * sqn + h * sqh + offs_d[None, :], mask=mask_m[:, None], other=0.0)
             do = tl.load(DO + offs_m[:, None].to(tl.int64) * sqn + h * sqh + offs_d[None, :], mask=mask_m[:, None], other=0.0)
@@ -244,7 +245,7 @@ def _bwd_dkv_kernel(Q, K, V, R, P, DO, LSE, DELTA, DE, QHI, DK, DV,
     tl.store(DV + offs_n[:, None].to(tl.int64) * skn + pid_kv * skh + offs_d[None, :], dv.to(v.dtype), mask=mask_n[:, None])
 
 
-# Bounds cache (from sr-58, d5f9820d): the model passes the same doc_start/doc_end tensors to every layer of a step,
+# Bounds cache: the model passes the same doc_start/doc_end tensors to every layer of a step,
 # so the block bounds and the far-field index (two host syncs) are computed once per step. Keyed by tensor identity and
 # _version; the strong references held here keep a freed address from ever matching a new tensor.
 _BOUNDS_CACHE = {}
@@ -623,7 +624,7 @@ def _band_bwd(do, q, k, v, r, P, lse, delta, doc_start, doc_end, is_sliding, win
     return dq, dk, dv, dr, dP
 
 
-# ------------------------------------------------------------------ Gluon (sm_90 wgmma) band kernels, sr72_attn_gl.
+# ------------------------------------------------------------------ Gluon (sm_90 wgmma) band kernels.
 # Each kernel is checked once per process and band config against the v3 kernel on the first call's own inputs, with
 # the rel bias scaled up so that it dominates the scores (a wrong bias would hide behind a small one at init); a
 # mismatch or any exception falls back to v3 for good. The result and the per-op times go to stdout on rank 0, also
@@ -648,24 +649,24 @@ try:        # gl2h / gl2s: head_dim 128 variants (active only when GL_HD128 = Tr
 except Exception as _e:  # noqa: BLE001
     _GL2H = None
     _GL_IMPORT_ERR = (_GL_IMPORT_ERR or "") + " gl2h: " + repr(_e)[:200]
-try:        # sr-53 zero-spill 8-warp/SM head_dim 128 variants (gl2h_tf, gl2p_tf, dq_w8, dkv_w8)
+try:        # zero-spill 8-warp/SM head_dim 128 variants (gl2h_tf, gl2p_tf, dq_w8, dkv_w8)
     import sr53_attn_gl128 as _GL128
 except Exception as _e:  # noqa: BLE001
     _GL128 = None
     _GL_IMPORT_ERR = (_GL_IMPORT_ERR or "") + " gl128: " + repr(_e)[:200]
-# A2 (sr-53/a2-joint): head_dim 128 only, active only
-# when GL_A2 = True, i.e. kernel_set == "gd_a2". Modules copied byte-identical from the kernel branch.
-try:        # fwd: sr-19 sr19_tma_ss_pipe_lag80_gqa4_w4
+# A2 kernels: head_dim 128 only, active only
+# when GL_A2 = True, i.e. kernel_set == "gd_a2".
+try:        # fwd: tma_ss_pipe_lag80_gqa4_w4
     import sr19_attn_fwd128 as _A2FWD
 except Exception as _e:  # noqa: BLE001
     _A2FWD = None
     _GL_IMPORT_ERR = (_GL_IMPORT_ERR or "") + " a2fwd: " + repr(_e)[:200]
-try:        # dq: sr-53 dq_tmap_hp4 (_bwd_dq_kernel_2cta_tma_pipe, HP = 4)
+try:        # dq: dq_tmap_hp4 (_bwd_dq_kernel_2cta_tma_pipe, HP = 4)
     import sr53_attn_dq128 as _A2DQ
 except Exception as _e:  # noqa: BLE001
     _A2DQ = None
     _GL_IMPORT_ERR = (_GL_IMPORT_ERR or "") + " a2dq: " + repr(_e)[:200]
-try:        # dkv: sr-70 s70_n4m32 (_bwd_dkv_kernel_s70, BM = 32, NW = 4)
+try:        # dkv: _bwd_dkv_kernel_s70 (BM = 32, NW = 4)
     import sr70_attn_dkv128 as _A2DKV
 except Exception as _e:  # noqa: BLE001
     _A2DKV = None
@@ -709,7 +710,7 @@ def _ms(fn, reps):
 
 
 def _band_fwd_a2(q, k, v, r, P, sinks_f, doc_start, doc_end, is_sliding, window, rel_ext):
-    """A2 fwd (sr-19 `launch_fwd_sr19_tma_ss_pipe_lag80_gqa4_w4`, GQA in {4, 8} only; no silent thalf delegation)."""
+    """A2 fwd (`launch_tma_ss_pipe_lag80_gqa4_w4`, GQA in {4, 8} only; no silent thalf delegation)."""
     N, H, HD = q.shape
     hp = H // k.shape[1]
     if HD != 128 or r.shape[-1] != 16 or hp not in (4, 8):
@@ -720,7 +721,7 @@ def _band_fwd_a2(q, k, v, r, P, sinks_f, doc_start, doc_end, is_sliding, window,
 
 
 def _dq_a2(do, q, k, v, r, P, lse, delta, doc_start, doc_end, is_sliding, window, rel_ext):
-    """A2 dq (sr-53 `dq_tmap_hp4`: `_bwd_dq_kernel_2cta_tma_pipe`, HP = 4, BM = 16, BN = 64, NW = 4)."""
+    """A2 dq (`dq_tmap_hp4`: `_bwd_dq_kernel_2cta_tma_pipe`, HP = 4, BM = 16, BN = 64, NW = 4)."""
     A = InklingAttnFused
     N, H, HD = q.shape
     KV, DR = k.shape[1], r.shape[-1]
@@ -743,7 +744,7 @@ def _dq_a2(do, q, k, v, r, P, lse, delta, doc_start, doc_end, is_sliding, window
 
 
 def _dkv_a2(do, q, k, v, r, P, lse, delta, doc_start, doc_end, is_sliding, window, rel_ext):
-    """A2 dkv (sr-70 `s70_n4m32`: `_bwd_dkv_kernel_s70`, BM = 32, NW = 4, BN = 64, defaults of `sr70_a2_dkv._dkv_s70`)."""
+    """A2 dkv (`_bwd_dkv_kernel_s70`, BM = 32, NW = 4, BN = 64)."""
     N, H, HD = q.shape
     KV, DR = k.shape[1], r.shape[-1]
     if HD != 128 or DR != 16:
@@ -1030,12 +1031,12 @@ def _attn_fwd(q, k, v, rel_states, rel_proj_w, sinks, doc_start, doc_end, is_sli
 
 
 class InklingAttnFused(torch.autograd.Function):
-    # (BM, BN, num_warps, num_stages), one tile per kernel. sm_90 spills (ptxas, sm90_check.py): fwd 64x64 w8 none;
-    # dq 32x32 w4 none (64x64 spills ~400 B/thread in the bias path); dkv 32x64 w8 32 B (as data_ref_v2's bwd tile)
+    # (BM, BN, num_warps, num_stages), one tile per kernel. sm_90 spills (ptxas): fwd 64x64 w8 none;
+    # dq 32x32 w4 none (64x64 spills ~400 B/thread in the bias path); dkv 32x64 w8 32 B (as v2_base's bwd tile)
     FWD_TILE = (64, 64, 8, 2)
     DQ_TILE = (32, 32, 4, 2)
     DKV_TILE = (32, 64, 8, 2)
-    BWD_TILE = DKV_TILE           # data_ref_v2 attribute name, not read here
+    BWD_TILE = DKV_TILE           # legacy attribute name, not read here
     N_SLOTS = 64
     DP_MODE = 1                   # "tile" dq: 1 = d rel_proj carried between key tiles (needs BM == BN), 0 = v1 strips
     # 1 = skip all masking on tiles wholly inside one document, the causal triangle and window. Same math either way;
@@ -1047,11 +1048,11 @@ class InklingAttnFused(torch.autograd.Function):
     # reference, which is only meant for tests; "fa3" raises instead of falling back)
     SPLIT_FAR = True
     FAR_BACKEND = "auto"
-    FAR_ADD_FP32 = False          # True: data_ref_v2's fp32 round trip for adding the far-field grads
+    FAR_ADD_FP32 = False          # True: fp32 round trip for adding the far-field grads
     # band bias, always computed in the tile; its gradient: "tile" = d rel_states in registers and d rel_proj through
     # slot-striped fp32 atomics, "hyb" = d rel_logits stored densely ([N, H, REL] in r's dtype), dr / dP by two matmuls
     BIAS_MODE = "tile"
-    # Gluon band kernels (sr72_attn_gl: bias by a shared-memory address skew instead of tl.gather), each checked
+    # Gluon band kernels (bias by a shared-memory address skew instead of tl.gather), each checked
     # against v3 at first use when kernel_set == "gd_g1" (default "gd_joint_opt" keeps GL_* = False -> bit-identical)
     GL_FWD = False
     GL_DQ = False
@@ -1275,7 +1276,7 @@ def _v2_bwd_dkv_kernel(Q, K, V, R, P, DO, LSE, DELTA, DE, QHI, DK, DV, RL,
         if IS_SLIDING:
             valid = valid & (dist < WINDOW)
         band = n0 + BN > m0 - REL + 1
-        for g in range(0, GQA):   # rolled: static unrolling spills on sm_90 (sr-59)
+        for g in range(0, GQA):   # rolled: static unrolling spills on sm_90
             h = pid_kv * GQA + g
             q = tl.load(Q + offs_m[:, None].to(tl.int64) * sqn + h * sqh + offs_d[None, :], mask=mask_m[:, None], other=0.0)
             do = tl.load(DO + offs_m[:, None].to(tl.int64) * sqn + h * sqh + offs_d[None, :], mask=mask_m[:, None], other=0.0)
@@ -1364,7 +1365,7 @@ def _v2_band_bwd(do, q, k, v, r, P, lse, delta, doc_start, doc_end, is_sliding, 
 
 
 def _v2_attn_fwd(q, k, v, rel_states, rel_proj_w, sinks, doc_start, doc_end, is_sliding, window, rel_ext):
-    """Exact data_ref_v2 (sr-30) forward of the band (+ far field)."""
+    """Exact `v2_base` forward of the band (+ far field)."""
     q, k, v = q.contiguous(), k.contiguous(), v.contiguous()
     r = rel_states.to(q.dtype).contiguous()
     P = rel_proj_w.float().contiguous()
@@ -1441,9 +1442,9 @@ ACTIVE_ATTN_CLS = InklingAttnFused
 
 
 def set_kernel_set(kernel_set: str) -> str:
-    """Switch among `'gd_joint_opt'` (default, sr-72 v3 BIAS_MODE='tile'), `'gd_g1'` (Gluon sm_90 band at hd=64 + v3
-    fallback), `'gd_g1h128'` (`gd_g1` at hd=64 + sr-72/sr-53 Gluon sm_90 zero-spill band at hd=128), `'gd_a2'`
-    (`gd_g1h128` + the A2 sr-19 / sr-53 / sr-70 hd=128 fwd / dq / dkv kernels), and `'v2_base'`.
+    """Switch among `'gd_joint_opt'` (default, v3 BIAS_MODE='tile'), `'gd_g1'` (Gluon sm_90 band at hd=64 + v3
+    fallback), `'gd_g1h128'` (`gd_g1` at hd=64 + Gluon sm_90 zero-spill band at hd=128), `'gd_a2'`
+    (`gd_g1h128` + the A2 hd=128 fwd / dq / dkv kernels), and `'v2_base'`.
     """
     global KERNEL_SET, ACTIVE_ATTN_CLS
     prev_ks = KERNEL_SET

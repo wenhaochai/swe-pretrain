@@ -5,7 +5,7 @@ In Inkling2Mini (`model.py:955-959`), every attention block gates per-channel he
 (`attn_out_scale_init = 2.0`, 4x stronger than `mlp_out_scale_init = 0.5`), while `ShardedInklingMuonH`
 pins `||o_gate_proj.weight||_F` at its initial radius for all `4,959` steps.
 
-In Wave 1, shrinking `o_gate_proj * 0.25` (`init-07 job 3`) regressed real `130m` GPU Dev AgenticBPB to
+Shrinking `o_gate_proj * 0.25` (`ogate_radius_quarter`) regressed real `130m` GPU Dev AgenticBPB to
 `0.170843` (`+0.00236` worse than `0.16848` seed-0 ref) because pinning `std(z) ~ 0.25` collapses binary
 gate switching `P(gate <= 0.2 or gate >= 0.8)` from `15.9%` to `0.0%`, dumping unselective `~0.50`
 prefix-averaged attention states into the residual stream (`PR_ac(h_fin): 47.4 -> 36.0 / 512`).

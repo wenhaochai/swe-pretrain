@@ -1,4 +1,4 @@
-"""sr-53 group D: zero-spill SM90 Hopper Gluon band kernels for head_dim=128 (1.2B ladder shape).
+"""Zero-spill SM90 Hopper Gluon band kernels for head_dim=128 (1.2B ladder shape).
 
 Why stock gl2 / gl2h / gl2s bottleneck at HD=128 (BM=64, BN=64):
   1. Forward (`gl2` / `gl2h`, NW=4): computing `qk = q @ k^T` ([64,64] = 32 fp32 regs/thread) BEFORE

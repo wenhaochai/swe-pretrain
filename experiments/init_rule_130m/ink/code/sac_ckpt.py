@@ -1,8 +1,7 @@
-"""Selective activation checkpointing mode "sac_full" for Inkling 2 Mini blocks (A10, sr-42 / sr-43).
+"""Selective activation checkpointing mode "sac_full" for Inkling 2 Mini blocks.
 
-Ported from sr-42/kernel-a10-selective-ckpt (`a10_wave3_prod/sr43_sac_ckpt.py` `sac_full_block` and the
-functions it calls, plus the fused `_pre` of `a10_wave3_prod/inkling_ckpt.py`). Only the one fixed mode is ported:
-no memory probe or VRAM cap, no plan/auto selection, no A4/A6/A9/A11 hooks, no CUDA-graph detection, no plug-in
+Only one fixed mode is included:
+no memory probe or VRAM cap, no plan/auto selection, no extra hooks, no CUDA-graph detection, no plug-in
 registry, no environment reads or writes, no dynamo config changes.
 
 A "sac_full" block visit checkpoints nothing and replays nothing in backward. It runs the same ops as
@@ -13,7 +12,7 @@ N = 32,768 against the "split" mode, which replays pre-attention and post-attent
 
     import inkling_ckpt; inkling_ckpt.set_mode("sac_full")   # inkling_ckpt.patch(M) routes Block visits here
 
-A4 (kernel_a4, opt-in, default off): `set_a4(True)` routes the three short-conv epilogues to `a4_sconv`'s fused
+A4 (opt-in, default off): `set_a4(True)` routes the three short-conv epilogues to `a4_sconv`'s fused
 short conv + scale (+ residual) ops, which save the short-conv input instead of its output (Part A), and the
 pre-attention to `a4_sconv.SLIDE_PRE` / `FULL_PRE` (paired K/V short-conv kernels, Parts C and B).
 

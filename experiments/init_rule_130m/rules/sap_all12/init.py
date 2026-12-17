@@ -1,6 +1,6 @@
-"""Strength / which-tensors ablation (init-25) of init-05's sliding attention-branch parity
-(`init-05/exp06-sliding-attn-scale-parity@f91602e`, 300m 0.14225): post_attn_scale <- mlp_out_scale_init on every layer, full layers included (the full layers are not spared).
-Everything else is init-05's rule verbatim; no random numbers.
+"""Which-tensors ablation of `sliding_attn_scale_parity` (300m 0.14225):
+`post_attn_scale <- mlp_out_scale_init` on every layer, full layers included (the full layers are not spared).
+Everything else is `sliding_attn_scale_parity` verbatim; no random numbers.
 """
 
 import torch

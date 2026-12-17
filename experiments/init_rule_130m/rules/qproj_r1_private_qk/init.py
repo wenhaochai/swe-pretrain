@@ -1,4 +1,4 @@
-"""init-12/exp01-qproj-r1-priv-qk: DualSurface token-private QK disambiguation on GQA sibling head r=1.
+"""DualSurface token-private QK disambiguation on GQA sibling head r=1.
 
 For each layer's pinned MuonH query projection `q_proj.weight` (`role["kind"] == "query"`) and each KV group
 `g in 0 .. kv_heads - 1`, rotates GQA sibling query head `r_idx = 1 if rep > 1 else 0` by +45 degrees in float64 toward

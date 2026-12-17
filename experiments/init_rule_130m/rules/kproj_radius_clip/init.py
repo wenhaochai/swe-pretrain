@@ -1,4 +1,4 @@
-"""init-09 exp01 `k-at-clip`: reference init, then every `k_proj` radius set so the expected per-head key norm after
+"""Reference init, then every `k_proj` radius set so the expected per-head key norm after
 the short conv equals the L2 clip threshold (`qk_l2_clip_threshold`).
 
 Why: `k_proj` has no Adam gain after it, and its Frobenius norm is pinned by MuonH. At the reference radius the

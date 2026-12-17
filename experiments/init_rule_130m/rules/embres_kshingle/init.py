@@ -1,8 +1,8 @@
-"""Wave-2 Paired Reference-Draw Key Shingle (P18d_D1): embed * 0.5*sqrt(D) + 12-tensor causal K-gram key shingle.
+"""Paired reference-draw key shingle: embed * 0.5*sqrt(D) + 12-tensor causal K-gram key shingle.
 
 Tests adding the 12-tensor deterministic causal K-gram key short-conv shingle (`k_sconv` on sliding layers +
 `k_sconv_static` on full-attention layers, `0` `q_proj`/`o_proj`/`v_sconv` edits) on top of paired reference-draw
-`embed * 0.5*sqrt(hidden)` (paired deterministically against `init-10/embrescale05` on the reference `embed` draw;
+`embed * 0.5*sqrt(hidden)` (paired deterministically against `embed_rescale_half` on the reference `embed` draw;
 `13 / 290` tensors at `130m`/`300m`, `25 / 574` at `520m`, `19 / 432` at `1_2b`).
 """
 import math

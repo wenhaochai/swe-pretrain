@@ -1,7 +1,7 @@
-"""init-10/embed-scale-1: reference embed draw rescaled to std 1/sqrt(D) (x sqrt(D) on the reference 1/D draw).
+"""Reference embed draw rescaled to std 1/sqrt(D) (x sqrt(D) on the reference 1/D draw).
 
 Paired with the reference draw (same direction as the reference seed's embed), so it is a pure scale change of an
-Adam tensor. Scan point of init-10/embed-std (0.5/sqrt(D), own draw).
+Adam tensor. Scan point of `embed_std_half` (0.5/sqrt(D), own draw).
 """
 import math
 

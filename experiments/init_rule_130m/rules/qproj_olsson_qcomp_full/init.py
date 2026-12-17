@@ -11,8 +11,8 @@ summed OV map:
     OV_chunk = sum_{j in chunk(fl)} sum_{g' = 0}^{KV - 1} (sum_{r = 1}^{rep - 1} W_{o, g', r}^{(j)}) @ W_{v, g'}^{(j)}
 
 which is 100% O(hd)-gauge-invariant on every internal sliding-head wire and never
-reads GQA head `r = 0` (leaving `qk-selfmatch` / `qk-signcode` / `r = 0` self-echo
-completely untouched and guaranteeing 0.0-ULP commutativity with `m05-sap-qk`).
+reads GQA head `r = 0` (leaving `qk_selfmatch_one_head` / `r = 0` self-echo
+completely untouched and guaranteeing 0.0-ULP commutativity with `m05_sap_qk`).
 
 For each KV group `g` at full layer `fl`, the contracted 4-matrix Olsson target
 

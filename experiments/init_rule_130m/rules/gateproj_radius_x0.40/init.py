@@ -1,4 +1,4 @@
-"""init-08/exp01-gate-softcap-ratio: pure single-factor `gate_proj.weight` softcap-ratio scaling.
+"""Pure single-factor `gate_proj.weight` softcap-ratio scaling.
 
 In `_mlp_and_sconv`, `gate_proj` and `up_proj` share a single Adam RMSNorm gain (`post_attention_layernorm`),
 while NorMuonH (`muon_wd = 0`) permanently pins both `||W_gate||_F` and `||W_up||_F` to their initial radii.

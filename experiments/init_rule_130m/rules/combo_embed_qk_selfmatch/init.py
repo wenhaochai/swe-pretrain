@@ -1,4 +1,4 @@
-"""Round combo: init-10 job 24 (embed x 0.5*sqrt(D)) + init-03 job 43 (GQA 1-head-per-KV Q-K self-match).
+"""Two-rule combination: `embed_rescale_half` (embed x 0.5*sqrt(D)) + `qk_selfmatch_one_head` (GQA 1-head-per-KV Q-K self-match).
 
 The two parts touch disjoint tensors (embed.weight; the 12 query matrices). The Q-K part reads k_proj, which the
 embed part does not touch, so the result is bit-identical to applying either part alone on its own tensors.
@@ -9,14 +9,14 @@ import torch
 
 
 def _embed_rescale_05(model, cfg):
-    # init-10/embed-rescale-05, verbatim rule.
+    # `embed_rescale_half`, verbatim rule.
     P = dict(model.named_parameters())
     D = cfg["hidden"]
     P["embed.weight"].mul_(0.5 * math.sqrt(D))
 
 
 def _qk_selfmatch(model, cfg):
-    # init-03/exp04-gqa-qk-selfmatch (init.py 93c41489), body verbatim.
+    # `qk_selfmatch_one_head`, body verbatim.
     roles = cfg["roles"]
     h_num = int(cfg["heads"])
     kv_num = int(cfg["kv_heads"])

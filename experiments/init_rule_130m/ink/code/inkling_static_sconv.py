@@ -1,6 +1,6 @@
-"""Fused 4-tap causal short convolution (`static_sconv`) for Inkling 2 Mini (Group D, sr-54).
+"""Fused 4-tap causal short convolution (`static_sconv`) for Inkling 2 Mini.
 
-Replaces `/opt/start/arch/inkling_2_mini/model.py::static_sconv`, which executes 88 times per forward
+Replaces `model.py`'s `static_sconv`, which executes 88 times per forward
 (20 sliding visits x 4 [k, v, post_attn, post_mlp] + 4 full visits x 2 [post_attn, post_mlp]) plus
 loop-checkpoint replays and 88 backward calls.
 
@@ -34,7 +34,7 @@ except Exception:
 
 _INV_SQRT5 = 1.0 / math.sqrt(5.0)
 
-# Tuned for Hopper SM90 (checked via offline_compile.py: ~64-80 regs, zero stack spills, high SM occupancy).
+# Tuned for Hopper SM90 (~64-80 regs, zero stack spills, high SM occupancy).
 FWD_CFG = (16, 64, 4, 2)   # (BLOCK_N, BLOCK_C, num_warps, num_stages)
 BWD_CFG = (16, 64, 4, 2)   # (BLOCK_N, BLOCK_C, num_warps, num_stages)
 BWD_TILES = 16
@@ -224,7 +224,7 @@ if _HAS_TRITON:
         tl.store(DW_PART_ptr + base_dw + 2 * C, dw2, mask=mask_c)
         tl.store(DW_PART_ptr + base_dw + 3 * C, dw3, mask=mask_c)
 
-    # ---- sr-71 backward variants (same math, same dw_part[grid_n, 4, C] contract, ROWS rows per program) ----
+    # ---- 2-pass backward variants (same math, same dw_part[grid_n, 4, C] contract, ROWS rows per program) ----
 
     @triton.jit
     def _bwd_tap(DY_ptr, S_ptr, DS_ptr, stride_gn, stride_s, rows, cols, mask_c, N, scale,
@@ -380,7 +380,7 @@ def _safe_mask_ptr(m: torch.Tensor, fallback: torch.Tensor) -> tuple[torch.Tenso
     return m, m.stride(0)
 
 
-# sr-71: backward implementation per channel count C ("sr54" = original tile kernel; see `select_bwd_impl`).
+# Backward implementation per channel count C (default entry = original 1-pass tile kernel; see `select_bwd_impl`).
 # Variants: (impl, ROWS, BLOCK_N, BLOCK_C, num_warps, num_stages); BLOCK_N unused by "scan".
 BWD_VARIANTS = {
     "sr54": ("sr54", 0, 0, 0, 0, 0),
@@ -392,7 +392,7 @@ BWD_VARIANTS = {
     "scan_r64_c512w4": ("scan", 64, 0, 512, 4, 3),
     "scan_r128_c128w1": ("scan", 128, 0, 128, 1, 3),
 }
-BWD_IMPL: dict[int, str] = {}   # C -> variant name; missing C -> "sr54"
+BWD_IMPL: dict[int, str] = {}   # C -> variant name; missing C uses default tile kernel
 
 
 def _bwd_launch(g2, x2, w_c, s1_p, s2_p, s3_p, ds, st1, st2, st3, N, C, scale, use_ds, variant=None):
@@ -434,7 +434,7 @@ def _bwd_launch(g2, x2, w_c, s1_p, s2_p, s3_p, ds, st1, st2, st3, N, C, scale, u
 def select_bwd_impl(device, Cs, N: int = 32768, iters: int = 20, variants=None):
     """Per-rank startup choice of the fastest correct backward variant for each channel count in `Cs`.
 
-    Every variant is checked against the original sr54 kernel (FP32 dx/dw, rel err < 1e-5) on BF16 inputs with
+    Every variant is checked against the base tile kernel (FP32 dx/dw, rel err < 1e-5) on BF16 inputs with
     `<eos>`-style FP32 masks, then timed with CUDA events (median of `iters`). Returns ({C: name}, report lines);
     does not modify `BWD_IMPL` (the caller agrees on one choice across ranks first). Never raises.
     """
@@ -694,7 +694,7 @@ def static_sconv_ref(
     same2: torch.Tensor,
     same3: torch.Tensor,
 ) -> torch.Tensor:
-    """Verbatim copy of `/opt/start/arch/inkling_2_mini/model.py::static_sconv`."""
+    """Verbatim copy of `model.py`'s reference `static_sconv`."""
     import torch.nn.functional as F
     xf = x.float()
     wf = w3.squeeze(1).float()

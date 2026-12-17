@@ -1,4 +1,4 @@
-"""init-06/exp02i-gate-double-softcap: single-factor SwiGLU gate_proj radius x2.0
+"""Single-factor SwiGLU gate_proj radius x2.0
 (sqrt(mlp_gate_softcap) = 2.0 across all 4 ladder sizes).
 
 Mechanism (model.py:544-545, 979-984, 1001-1007; optim_zero1.py:108-113):
@@ -12,8 +12,8 @@ Mechanism (model.py:544-545, 979-984, 1001-1007; optim_zero1.py:108-113):
   ||W_gate||_F / ||W_up||_F.
 
   Real 4,959-step 130m GPU runs established that shrinking gainless pinned sigmoid gates
-  hurts Dev AgenticBPB (init-08 job 3: gate_proj * 0.40 = 0.172249, +0.00375 worse than
-  0.1685 seed-0 reference; init-07 job 3: o_gate_proj * 0.25 = 0.170843, +0.00234 worse).
+  hurts Dev AgenticBPB (`gateproj_radius_x0.40`: gate_proj * 0.40 = 0.172249, +0.00375 worse than
+  0.1685 seed-0 reference; `ogate_radius_quarter`: o_gate_proj * 0.25 = 0.170843, +0.00234 worse).
   At the 1.0x reference init, step-0 std(gate) = 0.99 leaves 95.7% of SwiGLU pre-activations
   inside |gate| < 2.0 (weak sigmoid ON/OFF selectivity) and attenuates RMS(act) to 0.550.
   Scaling gate_proj by sqrt(mlp_gate_softcap) = 2.0 places step-0 std(gate) = 1.98 directly
@@ -24,8 +24,7 @@ Mechanism (model.py:544-545, 979-984, 1001-1007; optim_zero1.py:108-113):
 Scope & invariants:
   - Paired deterministic rescale of 12/290 tensors at 130m/300m, 24/574 at 520m,
     18/432 at 1_2b (278/290 tensors bit-identical to seed-0 reference at 130m).
-  - Zero RNG draws, zero I/O, zero size literals, 0/290 tensor overlap with all
-    queued and staged branches across init-01..init-10.
+  - Zero RNG draws, zero I/O, zero size literals.
 """
 import math
 import torch

@@ -1,4 +1,4 @@
-"""Smooth row-equalized ALiBi + log-Fourier relative-position basis (`init-03/exp03-rel-smooth-alibi`).
+"""Smooth row-equalized ALiBi + log-Fourier relative-position basis.
 
 Inkling 2 uses no RoPE; `rel_proj.weight` (`[rel_extent, d_rel]`, `role["kind"] == "rel_table"`,
 MuonH-pinned) is its sole attention relative-position lookup table (`pos_bias = rel_states @ rel_proj^T`).

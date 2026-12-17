@@ -1,4 +1,4 @@
-"""init-10/embed-std: reference init, except `embed.weight` drawn at std 0.5/sqrt(D) instead of 1/D.
+"""Reference init, except `embed.weight` drawn at std 0.5/sqrt(D) instead of 1/D.
 
 The embedding is Adam-trained (lr 0.008 * sqrt(512/D), decoupled wd 0.04) and followed by RMSNorm (`embed_norm`), so its
 init scale only sets the ratio init / Adam step. The reference 1/D (0.002 at D=512) is a quarter of one Adam step,

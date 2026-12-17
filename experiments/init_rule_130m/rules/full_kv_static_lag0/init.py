@@ -1,4 +1,4 @@
-"""init-11 `full-kv-static-lag0-parity`: unit lag-0 direct-path transmission on 32k full-attention K/V static taps.
+"""Unit lag-0 direct-path transmission on 32k full-attention K/V static taps.
 
 In `dynamic_sconv` (`model.py:667-682`), full-attention K and V pass through a `S`-tap causal dynamic short
 convolution with `1` residual path, `S` per-channel free-Adam static taps (`k_sconv_static`, `v_sconv_static`,

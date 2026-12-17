@@ -1152,7 +1152,7 @@ def patch_inkling_attnres_v2(mod, compile_mlp_normed: bool = True, compile_kw: d
             mlp_blocks = normed_blocks
             residual = block_residual.float() + a_f32
 
-        # Detect whether an external fused _MLP_POST (e.g. sr-54) replaced stock _mlp_and_sconv
+        # Detect whether an external fused _MLP_POST replaced stock _mlp_and_sconv
         cur_mlp_post = getattr(mod, "_MLP_POST", None)
         cur_orig = getattr(cur_mlp_post, "_torchdynamo_orig_callable", cur_mlp_post)
         custom_mlp_post = cur_orig is not stock_mlp_ref

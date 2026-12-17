@@ -1,4 +1,4 @@
-"""init-07/exp02-dyn-sconv-std: pin full-attention `dyn_sconv_proj` (`k_sconv_proj, v_sconv_proj`) to `sconv_init_std`.
+"""Pin full-attention `dyn_sconv_proj` (`k_sconv_proj, v_sconv_proj`) to `sconv_init_std`.
 
 In `Inkling2Mini.init_weights` (`model.py:1280-1294`), sliding-window attention layers (`10` of `12` layers at `130m`)
 initialize their 4-tap short-convolution weights `k_sconv` and `v_sconv` with `sconv_init_std = 0.02`, giving `99.88%`

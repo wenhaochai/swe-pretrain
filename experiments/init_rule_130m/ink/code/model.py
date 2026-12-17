@@ -1,10 +1,10 @@
-"""data_ref_v2: unlooped 12-layer Inkling 2 Mini (D=1024, loop_num_passes=1) with the kernels.
+"""Unlooped 12-layer Inkling 2 Mini (loop_num_passes=1) with fused attention and Block AttnRes kernels.
 
-Recipe, tokenizer, data and training are sr-16's data_ref v1 (`sr-16/exp08-a60m-inkling2-boundfull-unloop`):
+Architecture and recipe:
 5:1 sliding/full with full attention at Block AttnRes boundaries (`full_attn_offset=3`: L3, L9), SublayerScale(2.0, 0.5),
 `<eos>`-isolated SmearGate, SystemBodyMacro + IsoHomoCopyTikTok (V=32,768), compile-away DualSurface embeddings.
-Changed from v1: 12 layers instead of 18, and the kernels of sr-30: `inkling_attn_fused` with
-SPLIT_FAR (exact Triton relative-lag band + FA3 far field, "hyb" bias gradient) for every layer, and
+Uses 12 layers, `inkling_attn_fused` with
+SPLIT_FAR (exact Triton relative-lag band + FA3 far field) for every layer, and
 `inkling_attnres_v2` (Block AttnRes fused with the following RMSNorm). Forward is safe under torch.inference_mode.
 
 Spec 8.2 interface: load(out_dir, device) -> M with tokenize / detokenize / token_offsets / bos_id / context / logits.
@@ -38,15 +38,15 @@ except ImportError:
     _HAS_TRITON = False
 
 # Kernel sets:
-# - "gd_joint_opt" (default, unchanged): sr-72 v3 register-tiled band bias (`BIAS_MODE="tile"`) +
-#   sr-71 2-pass Triton `static_sconv` backward (`select_bwd_impl`) + sr-53 tail-only zero.
-# - "gd_g1" (selectable, unchanged): `gd_joint_opt` + sr-72 Gluon sm_90 band attention (`sr72_attn_gl`/`sr72_attn_gl2`,
-#   `_gl_pick` with runtime parity check & automatic fallback to v3 at `hd != 64` or on any mismatch).
-# - "gd_g1h128" (selectable): `gd_g1` at `hd = 64` + sr-72/sr-53 Gluon sm_90 zero-spill band attention
-#   (`sr72_attn_gl2h`/`sr53_attn_gl128`) at `hd = 128`, checked against `v3` at first call via `_gl_pick`.
-# - "gd_a2" (selectable): `gd_g1h128` + the A2 hd=128 band kernels (sr-19 fwd `lag80_gqa4_w4`, sr-53 dq `dq_tmap_hp4`,
-#   sr-70 dkv `s70_n4m32`); hd=64 runs exactly `gd_g1`.
-# - "v2_base" (selectable fallback): `data_ref_v2` (`BIAS_MODE="hyb"` + `sr-54` 1-pass `static_sconv` bwd).
+# - "gd_joint_opt" (default, unchanged): v3 register-tiled band bias (`BIAS_MODE="tile"`) +
+#   2-pass Triton `static_sconv` backward (`select_bwd_impl`) + tail-only zero.
+# - "gd_g1" (selectable, unchanged): `gd_joint_opt` + Gluon sm_90 band attention
+#   (`_gl_pick` with runtime parity check & automatic fallback to v3 at `hd != 64` or on any mismatch).
+# - "gd_g1h128" (selectable): `gd_g1` at `hd = 64` + Gluon sm_90 zero-spill band attention
+#   at `hd = 128`, checked against `v3` at first call via `_gl_pick`.
+# - "gd_a2" (selectable): `gd_g1h128` + the A2 hd=128 band kernels (fwd `lag80_gqa4_w4`, dq `dq_tmap_hp4`,
+#   dkv `s70_n4m32`); hd=64 runs exactly `gd_g1`.
+# - "v2_base" (selectable fallback): `BIAS_MODE="hyb"` + 1-pass `static_sconv` bwd.
 KERNEL_SETS = ("gd_joint_opt", "gd_g1", "gd_g1h128", "gd_a2", "v2_base")
 DEFAULT_KERNEL_SET = "gd_joint_opt"
 SIZE_KERNEL_SET = {
@@ -77,8 +77,8 @@ def resolve_ckpt_mode(ckpt_mode: str = "auto", size: str | None = None) -> str:
     return cm
 
 
-# A4 short-conv kernels inside sac_full for `train_ot_ink.py --sconv_a4 auto` (code/a4_sconv.py; kernel_a4,
-# sr-24): fused short conv + scale + residual that saves the short-conv input, not its output, and paired K/V
+# A4 short-conv kernels inside sac_full for `train_ot_ink.py --sconv_a4 auto` (`a4_sconv.py`):
+# fused short conv + scale + residual that saves the short-conv input, not its output, and paired K/V
 # short-conv kernels. Only with ckpt_mode "sac_full"; the eval forward does not use them. Off unless listed here.
 SIZE_SCONV_A4 = {
     "1_2b": True,         # from the 60% segment (step 35,983; else the next segment start): A4 (short-conv kernels in sac_full ABBA 1.043x, -4.38 GiB); earlier steps ran gd_a2 + sac_full without A4

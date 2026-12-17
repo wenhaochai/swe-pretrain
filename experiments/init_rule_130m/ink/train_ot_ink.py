@@ -3,7 +3,7 @@
 
     torchrun --standalone --nproc_per_node=8 train_ot_ink.py --size 130m --run RUN_DIR [--stop_step N] [--deadline UNIX_TS]
 
-Starts from frozen `data_ref` v2 with:
+Configuration:
   - Fastest validated exact-math Inkling 2 Mini kernels (`inkling_attn_fused` SPLIT_FAR + BIAS_MODE="hyb",
     `inkling_attnres_v2` fused BlockAttnRes+RMSNorm, `inkling_static_sconv`, `inkling_sconv`, `inkling_ckpt`,
     and SM90 396-CTA BF16 SMEM `FusedDenseBF16CE`).
@@ -86,7 +86,7 @@ def parse():
     ap.add_argument("--run", required=True)
     ap.add_argument("--store", default=DEFAULT_STORE)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--lr_mult", type=float, default=0.90)  # frozen data_ref v2 default
+    ap.add_argument("--lr_mult", type=float, default=0.90)  # frozen recipe default
     ap.add_argument("--seq_len", type=int, default=32768)
     ap.add_argument("--batch", type=int, default=0, help="Global windows per step; 0 = size default")
     ap.add_argument("--sources", default="all")
@@ -279,7 +279,7 @@ class InklingLoader:
         self._stop.set()
 
 
-# ------------------------------------ Detached-Head `<tool_call>` Multi-Token Prediction Adapter (`data_ref` v2)
+# ------------------------------------ Detached-Head `<tool_call>` Multi-Token Prediction Adapter
 class _MTPHorizonHead(torch.nn.Module):
     def __init__(self, d: int, n_ctx_toks: int = 1, eps: float = 1e-6):
         super().__init__()
@@ -640,7 +640,7 @@ def main():
     if device.type == "cuda":
         CK.verify_dense_bf16_ce(ctok.vocab_size, mcfg["hidden"], device)
 
-    # MuP 1/sqrt(D) + SDE critical-batch scaling `(B / 16)**0.35` matching data_ref v2
+    # MuP 1/sqrt(D) + SDE critical-batch scaling `(B / 16)**0.35`
     batch_mult = float(B) / 16.0
     sde_mult = (batch_mult ** 0.35) if batch_mult > 1.001 else 1.0
     base_scale = ((512.0 / float(mcfg["hidden"])) ** 0.5) * float(args.lr_mult) * sde_mult
@@ -702,7 +702,7 @@ def main():
     ]
     head_works: list = []
 
-    # 9-Category LUTs (`data_ref` v2)
+    # 9-Category LUTs
     man_map = {"all": "all_manifest.json", "res1": "res1_manifest.json", "mix": "mix_manifest.json"}
     man_file = os.path.join(args.store, man_map.get(data_mode, "all_manifest.json"))
     adapted = {"w_tc_shell": 0.36, "w_reply": 0.28, "anneal_min": 0.15}

@@ -1,10 +1,10 @@
-"""Half-strength sublayer-scale parity (`init-25/pms-half`), a single-rule ablation of job 40.
+"""Half-strength sublayer-scale parity, a single-rule ablation of `post_mlp_scale_parity`.
 
-Job 40 (`init-01/exp05-post-mlp-scale-parity`) sets every `post_mlp_scale` from
+`post_mlp_scale_parity` sets every `post_mlp_scale` from
 `mlp_out_scale_init` (0.5) to `attn_out_scale_init` (2.0), a x4 change. This rule
 goes half the way in log scale: the geometric mean sqrt(2.0 * 0.5) = 1.0, a x2 change.
 At init (130m, random tokens) this puts the MLP branch RMS level with the attention
-branch RMS, where the reference has attention about 2x and job 40 has MLP about 4x.
+branch RMS, where the reference has attention about 2x and `post_mlp_scale_parity` has MLP about 4x.
 No random numbers; every value comes from cfg and roles.
 """
 import math
