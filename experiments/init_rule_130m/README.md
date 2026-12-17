@@ -223,6 +223,12 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Sliding `post_attn_scale` 0.5 and final norm gain 0.375 together (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sap_final_norm_gain_low` | `72bf2ccbea26…` | 1 | 0.14282 |
 | Sliding value taps equal in size, the three past tokens with negative sign (norm kept), sliding `post_attn_scale` halved | `rules/sliding_v_three_negative_taps_half` | `e60250783bff…` | 0 | 0.14300 |
 | Sliding value taps equal in size, the three past tokens with negative sign (norm kept), sliding `post_attn_scale` halved (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_v_three_negative_taps_half` | `e60250783bff…` | 1 | 0.14265 |
+| `down_proj` × attn_out_scale_init / mlp_out_scale_init (×4), at 300m (same file as above), init seed 1 (seed-1 reference 0.14455) | `rules/down_proj_parity` | `c1a46b358e42…` | 1 | 0.14309 |
+| `down_proj` × attn_out_scale_init / mlp_out_scale_init (×4), at 300m (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/down_proj_parity` | `c1a46b358e42…` | 2 | 0.14462 |
+| Sliding `post_attn_scale` 0.5 and `down_proj` of the same layers ×1/4, so attention and MLP keep the reference ratio, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_attn_and_mlp_quarter` | `bfd2331c56ca…` | 1 | 0.14222 |
+| Sliding `post_attn_scale` 0.5 and `down_proj` of the same layers ×1/4, so attention and MLP keep the reference ratio (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_attn_and_mlp_quarter` | `bfd2331c56ca…` | 2 | 0.14398 |
+| `o_proj` of the sliding layers ×1/1024, pinned for the whole run, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_o_proj_1024th` | `b1902f687d16…` | 1 | 0.14613 |
+| `o_proj` of the sliding layers ×1/1024, pinned for the whole run (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_o_proj_1024th` | `b1902f687d16…` | 2 | 0.14616 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
 
