@@ -261,6 +261,14 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | `o_proj` of layer l times 1/sqrt(l), other matrices unchanged (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/o_proj_depth_scaled` | `0aaf425806b4…` | 2 | 0.14254 |
 | sap at half strength (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sap_half_strength` | `660cc7267513…` | 2 | 0.14225 |
 | sap at half strength (same file as above), init seed 3 (seed-3 reference 0.14393) | `rules/sap_half_strength` | `660cc7267513…` | 3 | 0.14757 |
+| Full-attention layers (3 and 9): `o_proj` ×4, init seed 1 (seed-1 reference 0.14455) | `rules/full_o_proj_x4` | `d5011702515f…` | 1 | 0.14222 |
+| Full-attention layers (3 and 9): `o_proj` ×4 (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/full_o_proj_x4` | `d5011702515f…` | 2 | 0.14462 |
+| `o_proj` ×1/4 in the sliding layers that share a layer group with a full layer (4, 5, 10, 11), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_o_proj_quarter_mixed_chunks` | `e3c19cb35220…` | 1 | 0.14302 |
+| `o_proj` ×1/4 in the sliding layers that share a layer group with a full layer (4, 5, 10, 11) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_o_proj_quarter_mixed_chunks` | `e3c19cb35220…` | 2 | 0.14314 |
+| `o_proj` ×1/4 in layers 10 and 11 only, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_o_proj_quarter_last_chunk` | `1d8097a79c73…` | 1 | 0.14513 |
+| `o_proj` ×1/4 in layers 10 and 11 only (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_o_proj_quarter_last_chunk` | `1d8097a79c73…` | 2 | 0.14571 |
+| Sliding layers: `down_proj` ×32, init seed 1 (seed-1 reference 0.14455) | `rules/sliding_down_proj_x32` | `e2f270b9bb1c…` | 1 | 0.14671 |
+| Sliding layers: `down_proj` ×32 (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/sliding_down_proj_x32` | `e2f270b9bb1c…` | 2 | 0.14724 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
 
