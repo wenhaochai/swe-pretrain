@@ -307,6 +307,10 @@ From 2026-12-14 the rules are scored at 300m (reference 0.14597, mean of 3 runs 
 | Disjoint writes split by common-mode share (same file as above), init seed 3 (seed-3 reference 0.14393) | `rules/selective_complementary_writes` | `27730d133762…` | 3 | 0.14222 |
 | Sliding layers: `post_attn_scale` 0.5, value filter starts as a pure one-token delay (norm of each channel kept), init seed 1 (seed-1 reference 0.14455) | `rules/sliding_quarter_v_one_token_delay` | `f201a16b876c…` | 1 | 0.14200 |
 | Sliding layers: `post_attn_scale` 0.5, value filter starts as a pure one-token delay (norm of each channel kept) (same file as above), init seed 3 (seed-3 reference 0.14393) | `rules/sliding_quarter_v_one_token_delay` | `f201a16b876c…` | 3 | 0.14373 |
+| DS-Init (Zhang et al. 2019): every weight matrix of layer l times 1/sqrt(l), init seed 1 (seed-1 reference 0.14455) | `rules/ds_init_all_matrices` | `4535c341b73d…` | 1 | 0.15579 |
+| DS-Init (Zhang et al. 2019): every weight matrix of layer l times 1/sqrt(l) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/ds_init_all_matrices` | `4535c341b73d…` | 2 | 0.15404 |
+| GPT-2 residual scaling (Radford et al. 2019): `o_proj` and `down_proj` of every layer times 1/sqrt(24), init seed 1 (seed-1 reference 0.14455) | `rules/gpt2_residual_scaling` | `ff4dca184046…` | 1 | 0.14415 |
+| GPT-2 residual scaling (Radford et al. 2019): `o_proj` and `down_proj` of every layer times 1/sqrt(24) (same file as above), init seed 2 (seed-2 reference 0.14548) | `rules/gpt2_residual_scaling` | `ff4dca184046…` | 2 | 0.14478 |
 
 Some rules also ran at 520m (reference 0.13171, mean of 2 runs at init seed 0, and 0.12911 at init seed 1):
 
