@@ -18,5 +18,7 @@ Each folder is the full code of one run setting, as it ran; internal notes were 
 | `rules/pytorch_default/` | PyTorch's default `nn.Linear` init | 1, 2, 3 | 0.20276 |
 | `rules/mimetic/` | Mimetic init of the attention matrices | 1, 2, 3 | 0.20250 |
 | `rules/orthogonal/` | Orthogonal init of every matrix | 1, 2, 3 | 0.20239 |
+| `rules/orthogonal_pa0.25/` | Orthogonal, and the attention-output gain starts at 0.25 | 1, 2, 3 | in progress |
+| `rules/xavier_normal_pa0.25/` | Xavier normal, and the attention-output gain starts at 0.25 | 1, 2, 3 | in progress |
 
 Run (8 GPUs): `torchrun --standalone --nproc_per_node=8 train.py --data <dir with train/ and dev/ token splits> --seed <init seed>` from one folder.
