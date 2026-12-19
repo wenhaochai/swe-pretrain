@@ -1,0 +1,20 @@
+# Init experiments on the Qwen3 130m baseline
+
+This folder holds the code behind the Qwen3 rows of the run record on the experiment page
+[Init Rules for SWE-PreTrain](https://wenhaochai.com/exps/swe-pretrain-init.html).
+Every run trains the Qwen3 130m baseline for 4,959 steps with MuonH and AdamH and scores Dev AgenticBPB at the end.
+Each folder is the full code of one run setting, as it ran; internal notes were trimmed from two comments of `nanotb_common.py`.
+
+| Path | What changes against `base/` | Init seeds | Mean Dev AgenticBPB |
+|---|---|---:|---:|
+| `base/` | Nothing: the attention-output gain (`post_attention_layernorm`) starts at 1.0 | 1 to 6 | 0.20408 |
+| `gain_0.25/` | The attention-output gain starts at 0.25 (`POST_ATTN_INIT` in `train.py`) | 1 to 6 | 0.19949 |
+| `gain_0.5/` | It starts at 0.5 | 1 to 6 | 0.20303 |
+| `gain_2.0/` | It starts at 2.0 | 1 to 6 | 0.20552 |
+| `rules/kaiming_normal/` | `init_rule.py` applies Kaiming normal after the reference draw | 1, 2, 3 | 0.20341 |
+| `rules/xavier_normal/` | Xavier normal | 1, 2, 3 | 0.20261 |
+| `rules/pytorch_default/` | PyTorch's default `nn.Linear` init | 1, 2, 3 | 0.20276 |
+| `rules/mimetic/` | Mimetic init of the attention matrices | 1, 2, 3 | 0.20250 |
+| `rules/orthogonal/` | Orthogonal init of every matrix | 1, 2, 3 | 0.20239 |
+
+Run (8 GPUs): `torchrun --standalone --nproc_per_node=8 train.py --data <dir with train/ and dev/ token splits> --seed <init seed>` from one folder.
