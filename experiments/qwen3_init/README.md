@@ -19,6 +19,10 @@ Each folder is the full code of one run setting, as it ran; internal notes were 
 | `rules/mimetic/` | Mimetic init of the attention matrices | 1, 2, 3 | 0.20250 |
 | `rules/orthogonal/` | Orthogonal init of every matrix | 1, 2, 3 | 0.20239 |
 | `gain_profile/` | Each layer's attention-output gain starts at its trained value (0.60 to 2.13) | 1 to 6 | in progress |
+| `gain_1.0_lr4/` | The attention-output gain starts at 1.0 and its learning rate is x4 | 1 to 6 | in progress |
+| `gain_0.25_lr0.25/` | The attention-output gain starts at 0.25 and its learning rate is x1/4 | 1 to 6 | in progress |
+| `prenorm_scale_1.0/` | Pre-norm only (no output norms), a trainable attention-write scale that starts at 1.0 | 1 to 6 | in progress |
+| `prenorm_scale_0.25/` | The same, the scale starts at 0.25 | 1 to 6 | in progress |
 | `rules/orthogonal_pa0.25/` | Orthogonal, and the attention-output gain starts at 0.25 | 1, 2, 3 | 0.19893 |
 | `rules/xavier_normal_pa0.25/` | Xavier normal, and the attention-output gain starts at 0.25 | 1, 2, 3 | 0.19937 |
 
