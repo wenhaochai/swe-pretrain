@@ -11,8 +11,8 @@ Each folder is the full code of one run setting, as it ran; internal notes were 
 | `gain_0.25/` | The attention-output gain starts at 0.25 (`POST_ATTN_INIT` in `train.py`) | 1 to 6 | 0.19949 |
 | `gain_0.5/` | It starts at 0.5 | 1 to 6 | 0.20303 |
 | `gain_2.0/` | It starts at 2.0 | 1 to 6 | 0.20552 |
-| `mlp_gain_0.25/` | The MLP-output gain (`post_mlp_layernorm`) starts at 0.25 | 1 to 6 | in progress |
-| `mlp_gain_2.0/` | It starts at 2.0 | 1 to 6 | in progress |
+| `mlp_gain_0.25/` | The MLP-output gain (`post_mlp_layernorm`) starts at 0.25 | 1 to 6 | 0.20597 |
+| `mlp_gain_2.0/` | It starts at 2.0 | 1 to 6 | 0.20344 |
 | `rules/kaiming_normal/` | `init_rule.py` applies Kaiming normal after the reference draw | 1, 2, 3 | 0.20341 |
 | `rules/xavier_normal/` | Xavier normal | 1, 2, 3 | 0.20261 |
 | `rules/pytorch_default/` | PyTorch's default `nn.Linear` init | 1, 2, 3 | 0.20276 |
