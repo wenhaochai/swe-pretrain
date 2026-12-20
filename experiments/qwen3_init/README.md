@@ -24,12 +24,12 @@ Each folder is the full code of one run setting, as it ran; internal notes were 
 | `prenorm_scale_1.0/` | Pre-norm only (no output norms), a trainable attention-write scale that starts at 1.0 | 1 to 6 | 0.20526 |
 | `prenorm_scale_0.25/` | The same, the scale starts at 0.25 | 1 to 6 | 0.20127 |
 | `gain_0.25_mlp_0.25/` | Both output gains start at 0.25 | 1 to 6 | 0.20356 |
-| `gain_0.5_mlp_2.0/` | Attention-output gain starts at 0.5 and MLP-output gain at 2.0 (ratio 1 : 4) | 1 to 6 | in progress |
-| `gain_1.0_mlp_4.0/` | Attention-output gain starts at 1.0 and MLP-output gain at 4.0 (ratio 1 : 4) | 1 to 6 | in progress |
-| `gain_0.125_mlp_0.5/` | Attention-output gain starts at 0.125 and MLP-output gain at 0.5 (ratio 1 : 4) | 1 to 6 | in progress |
-| `gain_2.0_mlp_2.0/` | Both output gains start at 2.0 | 1 to 6 | in progress |
-| `gain_0.25_frozen/` | The attention-output gain is fixed at 0.25 (learning rate 0) | 1 to 6 | in progress |
-| `gain_1.0_frozen/` | The attention-output gain is fixed at 1.0 (learning rate 0) | 1 to 6 | in progress |
+| `gain_0.5_mlp_2.0/` | Attention-output gain starts at 0.5 and MLP-output gain at 2.0 (ratio 1 : 4) | 1 to 4 | 0.20086 |
+| `gain_1.0_mlp_4.0/` | Attention-output gain starts at 1.0 and MLP-output gain at 4.0 (ratio 1 : 4) | 1 to 4 | 0.20260 |
+| `gain_0.125_mlp_0.5/` | Attention-output gain starts at 0.125 and MLP-output gain at 0.5 (ratio 1 : 4) | 1 to 4 | 0.20207 |
+| `gain_2.0_mlp_2.0/` | Both output gains start at 2.0 | 1 to 4 | 0.20430 |
+| `gain_0.25_frozen/` | The attention-output gain is fixed at 0.25 (learning rate 0) | 1 to 4 | 0.20477 |
+| `gain_1.0_frozen/` | The attention-output gain is fixed at 1.0 (learning rate 0) | 1 to 4 | 0.20486 |
 | `depth_24/gain_1.0/` | 24 layers instead of 6; the reference of the 24-layer rows | 1, 2, 3 | in progress |
 | `depth_24/gain_0.5/` | 24 layers, the attention-output gain starts at 0.5 | 1, 2, 3 | in progress |
 | `depth_24/gain_0.25/` | 24 layers, it starts at 0.25 | 1, 2, 3 | in progress |
