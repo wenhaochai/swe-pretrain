@@ -23,6 +23,7 @@ Each folder is the full code of one run setting, as it ran; internal notes were 
 | `gain_0.25_lr0.25/` | The attention-output gain starts at 0.25 and its learning rate is x1/4 | 1 to 6 | 0.20122 |
 | `prenorm_scale_1.0/` | Pre-norm only (no output norms), a trainable attention-write scale that starts at 1.0 | 1 to 6 | 0.20526 |
 | `prenorm_scale_0.25/` | The same, the scale starts at 0.25 | 1 to 6 | 0.20127 |
+| `gain_0.25_mlp_0.25/` | Both output gains start at 0.25 | 1 to 6 | 0.20356 |
 | `rules/orthogonal_pa0.25/` | Orthogonal, and the attention-output gain starts at 0.25 | 1, 2, 3 | 0.19893 |
 | `rules/xavier_normal_pa0.25/` | Xavier normal, and the attention-output gain starts at 0.25 | 1, 2, 3 | 0.19937 |
 
