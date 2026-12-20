@@ -18,12 +18,32 @@ Each folder is the full code of one run setting, as it ran; internal notes were 
 | `rules/pytorch_default/` | PyTorch's default `nn.Linear` init | 1, 2, 3 | 0.20276 |
 | `rules/mimetic/` | Mimetic init of the attention matrices | 1, 2, 3 | 0.20250 |
 | `rules/orthogonal/` | Orthogonal init of every matrix | 1, 2, 3 | 0.20239 |
-| `gain_profile/` | Each layer's attention-output gain starts at its trained value (0.60 to 2.13) | 1 to 6 | in progress |
-| `gain_1.0_lr4/` | The attention-output gain starts at 1.0 and its learning rate is x4 | 1 to 6 | in progress |
-| `gain_0.25_lr0.25/` | The attention-output gain starts at 0.25 and its learning rate is x1/4 | 1 to 6 | in progress |
-| `prenorm_scale_1.0/` | Pre-norm only (no output norms), a trainable attention-write scale that starts at 1.0 | 1 to 6 | in progress |
-| `prenorm_scale_0.25/` | The same, the scale starts at 0.25 | 1 to 6 | in progress |
+| `gain_profile/` | Each layer's attention-output gain starts at its trained value (0.60 to 2.13) | 1 to 6 | 0.20330 |
+| `gain_1.0_lr4/` | The attention-output gain starts at 1.0 and its learning rate is x4 | 1 to 6 | 0.20162 |
+| `gain_0.25_lr0.25/` | The attention-output gain starts at 0.25 and its learning rate is x1/4 | 1 to 6 | 0.20122 |
+| `prenorm_scale_1.0/` | Pre-norm only (no output norms), a trainable attention-write scale that starts at 1.0 | 1 to 6 | 0.20526 |
+| `prenorm_scale_0.25/` | The same, the scale starts at 0.25 | 1 to 6 | 0.20127 |
 | `rules/orthogonal_pa0.25/` | Orthogonal, and the attention-output gain starts at 0.25 | 1, 2, 3 | 0.19893 |
 | `rules/xavier_normal_pa0.25/` | Xavier normal, and the attention-output gain starts at 0.25 | 1, 2, 3 | 0.19937 |
 
 Run (8 GPUs): `torchrun --standalone --nproc_per_node=8 train.py --data <dir with train/ and dev/ token splits> --seed <init seed>` from one folder.
+
+## Long runs
+
+`long_run/` trains the same Qwen3 baseline for one epoch over the train split and the 20 extra subsets
+(64.6B tokens at 130m) and scores Dev AgenticBPB at every tenth of the epoch.
+It is the published ladder trainer with one change: `INIT_POST_ATTN` sets the start value of the attention-output gain
+(1.0, the default, is the published recipe). `--seed` sets both the init draw and the data order, so two runs with the
+same seed see the same batches.
+
+| Size | Start | Seed | Dev AgenticBPB at the end |
+|---|---:|---:|---:|
+| 130m | 0.25 | 1 | 0.17140 |
+
+Run (8 GPUs, resumable; repeat the command until it exits 0):
+
+```bash
+INIT_POST_ATTN=0.25 python long_run/run_ot.py --size 130m --run <run dir> --curve <run dir>/curve.jsonl \
+    --dev_sessions <data>/dev/sessions.jsonl.gz -- --seed 1 --data <data> --extra <extra subsets>
+```
+
