@@ -13,6 +13,7 @@ This directory contains reproducible scripts that build:
 pip install -e .
 
 # 1. Fetch raw Open-SWE-Traces v1.1 Flash parquet files, tokenizer, and FA3 kernel cache
+#    (every download is pinned to a commit: the v1.1 files are commit 4fa4c2ae9afc, the v1.1 tag was removed upstream)
 python data/download_dev.py \
     --raw-dir ./raw_data \
     --tokenizer-dir ./swe_pretrain_data/tokenizer
